@@ -28,7 +28,8 @@ The 7 Nov road logs gave J 2.7–3.8 from a rough fit between logger bursts, gea
 | D1 | Fixed pedal from about 500 to 1800 rpm, then coast in gear (`regenmax` 0 if the road allows). Gears A (road) and B (about 10 km/h at 1800), twice each way. | J per gear, which also checks the noted gear speeds; rolling plus driveline drag. Works on bursty logs. |
 | D2 | Pedal step to the limit and hold 10 s. Gear A at full pedal, B at about 25 %, C (6–8 km/h) at about 12 %. Three each. Abort above 2700 rpm or on a hard surge. | Overshoot and hunting at three inertias; validation step 2 on the road. Needs continuous logs. |
 | D3 | Gear A, full pedal at the limit, 20 s up and 20 s down a steady hill. Twice each way. | Droop and regen at the limit; a gradient load profile for the bench road sweep (`sweep_road.yaml`). Needs continuous logs. |
-| R4 at 6 % (optional, parked) | As on the R1/R2/R4 sheet | V9 (inverter torque in fast transients) |
+| N1 (parked, added 14 Nov) | Neutral, PTO out: R4 at 6–8 % with only `govFlt` changed to 2, held 10 s at the limit, three times | A blind test of the neutral inverter model (predicted 1988–2305 rpm, 0.42 s); V5 data |
+| P1 (parked, added 14 Nov) | Neutral, PTO engaged with nothing attached: holds at about 1000 and 1600 rpm, three coasts from 1800 rpm with `regenmax` 0, and optionally R4 at 6 % | The PTO driveline's inertia and drag (first part of R3); whether the inverter's neutral cap holds with more inertia |
 
 ## Harness predictions used for the pedal steps
 
@@ -42,11 +43,11 @@ The Zombie's governor (`a05e984`) was run against the `noload` shaft with J set 
 | 8 | 0.35 | 100 / 25 / 12 | 3166 / 2555 / 2256 | about 2138 |
 | 6 | 0.20 | 25 / 12 | 2913 / 2364 | hunts 1588–2635 / 1982–2279 |
 
-The model gives the full requested torque. In neutral the real inverter delivered 40–70 % of it in fast transients (V9), so these are upper bounds. The model also has no tyre or shaft compliance; if the tractor hunts where the single-inertia model doesn't, that is the two-mass case in plan section 10.
+The model gives the full requested torque. In gear on 7 Nov the inverter did deliver it, so these are predictions, not upper bounds. In neutral it does not: it caps at about 20–30 Nm and gives almost no regen (V9, `R4_2026-11-14.md`); if a light gear shows the same, D2 will be milder than this table. Re-run on 14 Nov with the tractor's logged `throtramp` 1 and `regenmax` −20 instead of the Zombie defaults, the peaks moved by at most 17 rpm (`analyse_tractor.py step`). The model also has no tyre or shaft compliance; if the tractor hunts where the single-inertia model doesn't, that is the two-mass case in plan section 10.
 
 ## What the logs will be used for
 
-1. **D1:** J and drag per gear, with the burst-wise fit (`analyse_r1r2r4.py`, generalised). Then a road preset to replace the guesses in `sweep_road.yaml` (J 2.5, rolling 20 Nm).
+1. **D1:** J and drag per gear, with `analyse_tractor.py fit`, one window per gear (logs are continuous since 14 Nov). Then a road preset to replace the guesses in `sweep_road.yaml` (J 2.5, rolling 20 Nm).
 2. **D2:** each run repeated in the harness and on the bench with the logged gains and pedal. Compare overshoot, ring period and hunting per gear; plan section 10 validation step 2 sets the tolerances.
 3. **D3:** `make_profile.py` gives the gradient load; then re-run the road sweep against it.
 4. **With these fitted, R3** (PTO engaged, implement empty) needs only its own inertia to place the PTO case on the same curve.

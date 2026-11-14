@@ -1,0 +1,40 @@
+plant J 0.0545 Tc 3.6 b 0.053; inverter tau 60 ms, Tmax 28 Nm, regenmax 0
+speed, harness minus tractor: RMS 296 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor     315.51   322.79     4.6       2455     1992   2264   272     0.62
+tractor     327.30   336.38     8.7       2892     1803   2426   623     0.73
+tractor     341.61   343.01     5.1       2664      nan    nan   nan      nan
+tractor     344.01   346.82     7.6       2505      nan    nan   nan      nan
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness     315.24   322.79     4.6       2432     1862   2378   516     0.73
+harness     327.28   336.38     8.7       2562     1816   2471   654     0.71
+harness     341.48   346.83     5.1       2560     1813   2472   660     0.71
+written docs/tractor/results/2026-11-14/replay_second_try_model.png
+plant J 0.0545 Tc 3.6 b 0.053; inverter tau 30 ms, Tmax 280 Nm, regenmax logged
+speed, harness minus tractor: RMS 673 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor     315.51   322.79     4.6       2455     1992   2264   272     0.62
+tractor     327.30   336.38     8.7       2892     1803   2426   623     0.73
+tractor     341.61   343.01     5.1       2664      nan    nan   nan      nan
+tractor     344.01   346.82     7.6       2505      nan    nan   nan      nan
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness     315.08   322.79     4.6       2419     1613   2392   779     0.75
+harness     327.04   327.34     8.7       3094      nan    nan   nan      nan
+harness     327.71   328.01     8.6       3094      nan    nan   nan      nan
+harness     328.48   328.78     8.6       2967      nan    nan   nan      nan
+harness     329.21   329.51     8.6       2971      nan    nan   nan      nan
+harness     330.01   330.31     8.6       2971      nan    nan   nan      nan
+harness     330.77   331.07     8.7       2959      nan    nan   nan      nan
+harness     331.53   331.83     8.7       2956      nan    nan   nan      nan
+harness     332.25   332.55     8.7       2960      nan    nan   nan      nan
+harness     332.99   333.30     8.6       2969      nan    nan   nan      nan
+harness     333.77   334.08     8.6       2969      nan    nan   nan      nan
+harness     334.56   334.86     8.6       2964      nan    nan   nan      nan
+harness     335.29   335.60     0.0       2967      nan    nan   nan      nan
+harness     336.08   336.39     0.0       2967      nan    nan   nan      nan
+harness     341.33   341.66     5.1       2724      nan    nan   nan      nan
+harness     343.42   344.34     7.6       2772      nan    nan   nan      nan
+harness     344.68   344.97     7.6       2811      nan    nan   nan      nan
+harness     345.41   345.72     0.0       2814      nan    nan   nan      nan
+harness     346.16   346.47     0.0       2814      nan    nan   nan      nan
+written docs/tractor/results/2026-11-14/replay_second_try_fulltorque.png

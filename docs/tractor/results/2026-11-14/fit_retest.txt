@@ -1,0 +1,5 @@
+window         torque        n  J kg.m2  Tc Nm b Nm.s/rad rms Nm    R2  friction at 1000 / 1800 / 2200 rpm
+retest         reported   5626   0.0568   2.89     0.0593   0.56  0.98   9.1 / 14.1 / 16.5 Nm
+retest         requested  5626   0.0865   5.29     0.0367   2.35  0.80   9.1 / 12.2 / 13.8 Nm
+written docs/tractor/results/2026-11-14/fit_retest.json
+written docs/tractor/results/2026-11-14/friction_retest.png

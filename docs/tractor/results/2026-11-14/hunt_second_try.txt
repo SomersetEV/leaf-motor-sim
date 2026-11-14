@@ -1,0 +1,6 @@
+ approach  release pedal % first peak held min    max   p2p period s  settings
+   315.51   322.79     4.6       2455     1992   2264   272     0.62  Kp 11 Ki 0 flt 4 regenmax -20
+   327.30   336.38     8.7       2892     1803   2426   623     0.73  Kp 11 Ki 0 flt 4 regenmax -20
+   341.61   343.01     5.1       2664      nan    nan   nan      nan  Kp 11 Ki 0 flt 4 regenmax -20
+   344.01   346.82     7.6       2505      nan    nan   nan      nan  Kp 11 Ki 0 flt 4 regenmax -20
+written docs/tractor/results/2026-11-14/r4_second_try.png

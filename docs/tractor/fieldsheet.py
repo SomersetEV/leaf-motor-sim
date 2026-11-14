@@ -1,4 +1,6 @@
 """Shared layout for the printable tractor field sheets (make_*_sheet.py)."""
+import copy
+
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -92,14 +94,14 @@ def boxed(flowables):
 
 
 
-def table(head, rows, widths):
+def table(head, rows, widths, row_h=10 * mm):
     """A ruled table to fill in by hand. head is the column titles; each row is its first
     cell, or a list of its leading cells."""
     data = [[p(h, CELLB) for h in head]]
     for r in rows:
         cells = [p(c, CELL) for c in ([r] if isinstance(r, str) else r)]
         data.append(cells + [""] * (len(head) - len(cells)))
-    t = Table(data, colWidths=widths, rowHeights=[None] + [10 * mm] * len(rows))
+    t = Table(data, colWidths=widths, rowHeights=[None] + [row_h] * len(rows))
     t.setStyle(TableStyle([
         ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E6E6E6")),
@@ -128,7 +130,7 @@ def build(out, story, title, footer_text):
         d = SimpleDocTemplate(out, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm,
                 bottomMargin=16 * mm, title=title, author="Ben Bament")
         f = lambda c, dd: footer(c, dd, total)  # noqa: E731
-        d.build(list(story), onFirstPage=f, onLaterPages=f)
+        d.build(copy.deepcopy(story), onFirstPage=f, onLaterPages=f)  # a build can change its flowables
         return d.page
 
     pages = make("?")

@@ -294,8 +294,9 @@ Every default below is a placeholder until the identification runs in section 9 
 | `Tc` | Constant friction torque | 5 Nm | Coast-down |
 | `b` | Viscous coefficient | 0.02 Nm·s/rad | Coast-down |
 | `c` | Quadratic coefficient | 0 | Coast-down |
-| `tau` | Motor torque lag | 30 ms | Requested against reported torque in logs |
+| `tau` | Motor torque lag | 30 ms | Requested against reported torque in logs: 20–60 ms in gear (7 Nov). In neutral the inverter behaves differently; see M5e, section 16 |
 | `Tmax` | Motor torque limit | 280 Nm | **VERIFY** motor type on the tractor |
+| `Tregen` | Regen torque limit, separate from `Tmax` | Planned (M5e): defaults to `Tmax` | Neutral tractor, 14 Nov logs: about 0 Nm for small regen requests |
 | `Pmax` | Motor power limit | 80 kW | **VERIFY** motor type on the tractor |
 | `kT` | Torque per request bit | 0.25 Nm | Settled from tractor logs (V1) |
 | `udc` | Reported bus voltage | 360 V | Tractor pack nominal voltage |
@@ -499,7 +500,9 @@ Runs D1–D3 were added on 14 Nov 2026, while the tractor can only be run on the
 | R1 No-load acceleration | PTO out, neutral, `revlim` set high. Hold the throttle at about 2.5, 3 and 3.5 % in turn (one each), and let speed settle by itself for about 5 s. The neutral shaft is light (J 0.055 kg·m², 13 Nov 2026), so 20 % would run away. | Inertia, and friction at three speeds. |
 | R2 Coast-down | From about 2000 rpm, release the throttle and let it run down. Set regen to zero for this run if practical. | Friction terms `Tc`, `b`, `c`. |
 | R3 Implement empty | Repeat R1 and R2 with the PTO engaged and the implement running empty. | Added inertia and friction of the implement. |
-| R4 Fast hit on the limit | Working `revlim`, no load, throttle stepped quickly to about 6 % and held 5 s. Release at once above `revlim` + 500. Never full throttle in neutral: 18 % overshot to 3460 rpm on 13 Nov 2026. Three repeats. | Reference for overshoot, hunting and the dip-and-creep behaviour. |
+| R4 Fast hit on the limit | Working `revlim`, no load, throttle stepped quickly to about 6 % and held 5 s. Release at once above `revlim` + 500. Never full throttle in neutral: 18 % overshot to 3460 rpm on 13 Nov 2026. Three repeats. | Reference for overshoot, hunting and the dip-and-creep behaviour. **Done 14 Nov 2026** with continuous logs (`docs/tractor/R4_2026-11-14.md`). |
+| N1 R4 at `govFlt` 2 | As R4, at 6–8 % pedal, with only `govFlt` changed to 2. Three repeats. Added 14 Nov 2026. | A blind test of the neutral inverter model (M5e), whose prediction is hunting at 1988–2305 rpm and 0.42 s; V5 data. |
+| P1 PTO engaged, nothing attached | Neutral, PTO engaged with nothing on the stub (guarded), R1-style holds at about 3 and 4 % and short runs to 1800 rpm with coasts. Added 14 Nov 2026. | The PTO driveline's own inertia and drag: the first part of R3. |
 | R5 Steady work | Five minutes of topping or mowing at governed speed. | Steady load profile. |
 | R6 Baling | Five minutes including material starting and stopping. | Pulse load profile and governor wind-up reference. |
 | R7 PTO engage and disengage | At governed speed, engage and disengage the PTO several times. | Step response reference. |
@@ -520,6 +523,7 @@ Python 3 with `pandas`, `numpy`, `scipy`, `matplotlib`, `cantools` and `python-c
 | `run_script.py` | A YAML test script and the simulator serial port | Sends timed console commands, so bench tests are repeatable. |
 | `sweep.py` | A sweep YAML and the simulator serial port | Runs Zombie gain sets over SDO against a load and scores each run (M5a, items I4, I5, I8). |
 | `fit_noise.py` | Tractor logs with `0x1DA` | The band-limited speed noise that matches the tractor through the governor filter (item I6). |
+| `docs/tractor/analyse_tractor.py` | Continuous tractor logs (14 Nov 2026 on) | Capture check per key-on period, J and friction on reported torque per window, inverter delivery, hunting metrics per hit on the limit, a harness replay of a window, and a harness prediction of a pedal step. |
 
 ### Fitting method
 
@@ -583,7 +587,7 @@ Score every run with the metrics in section 9. Pick two or three candidate setti
 
 ## 11. Milestones and acceptance criteria
 
-Each milestone ends in a test Ben can run. M4 does not depend on M1 to M3 and can be built first if tractor logging is the priority. M7 needs M4 and M6. M5b to M5d were added on 10 Nov 2026 and need no tractor data. Phase 2 milestones M10 to M13 are in section 14, and Phase 3 milestones M14 to M17 in section 17.
+Each milestone ends in a test Ben can run. M4 does not depend on M1 to M3 and can be built first if tractor logging is the priority. M7 needs M4 and M6. M5b to M5d were added on 10 Nov 2026 and need no tractor data. M5e was added on 14 Nov 2026 from the first continuous tractor logs. Phase 2 milestones M10 to M13 are in section 14, and Phase 3 milestones M14 to M17 in section 17.
 
 | # | Milestone | Built by | Acceptance |
 | --- | --- | --- | --- |
@@ -596,6 +600,7 @@ Each milestone ends in a test Ben can run. M4 does not depend on M1 to M3 and ca
 | M5b | Review improvements, section 15 | Claude, Ben answers the ASK items | Every row of the section 15 table meets its "Done when". |
 | M5c | Loop calculator and software-in-the-loop, section 16 | Claude | The Zombie golden test passes through the harness. Three bench runs reproduce: ring period within 10 %, stroke ripple within 15 %. |
 | M5d | Gain search, section 16 | Claude, Ben tests | A ranked table from the search, and its top three confirmed on the bench in the same order. |
+| M5e | Neutral inverter model: a regen limit in the plant, section 16 | Claude, Ben tests | See section 16, "Inverter model for the neutral shaft". |
 | M6 | SD profiles and PC tools | Claude | Tool self-test recovers known parameters within 5 %. A generated profile replays from SD and matches its source torque trace in `0x4B0`. |
 | M7 | Tractor capture, runs R1 to R7 | Ben | Seven sets of raw logs with `GovLog` on. `extract_params.py` and `make_profile.py` run on them without manual editing. |
 | M8 | Validation, section 10 | Ben, Claude analyses | All four validation steps inside tolerance, or a written list of what does not match and why. |
@@ -632,7 +637,7 @@ The Zombie's SDO server is node 3 on CAN1 (`sdo.SetNodeId(3)` in `stm32_vcu.cpp`
 
 ## 12. Open items and risks
 
-Nine assumptions needed checking and three risks need watching. None blocks M1 to M6. V1, V3 and V4 are settled.
+Nine assumptions needed checking and three risks need watching. None blocks M1 to M6. V1, V3, V4 and V6 are settled.
 
 ### To verify
 
@@ -643,10 +648,10 @@ Nine assumptions needed checking and three risks need watching. None blocks M1 t
 | V3 | Reported torque in `0x1DA` is 11-bit signed at 0.5 Nm in bytes 2 and 3. | Needed to fit torque lag and to separate inertia from `kT`. | **Settled 8 Nov 2026.** In the same logs it tracks the request with r = 0.998, best aligned at 20–30 ms lag, consistent with `tau` 30 ms. The simulator now reports it (`SIM_REPORT_TORQUE`, default on). |
 | V4 | T-CAN485 CAN pins are TX 26 and RX 27. | Published pinouts disagree between board revisions. | **Settled by Ben.** His working telematics firmware uses TX 27 and RX 26, the other way round from LilyGO's example, and `include/pins.h` follows it. |
 | V5 | Governor speed filter is meant to be shift 4. | The source comment says about 30 ms, the code gives about 160 ms. | Ben decides after bench runs with `govFlt` at 4, 3 and 2. |
-| V6 | The tractor can record raw 10 ms CAN frames. | Summarised telematics data cannot fit the model. | The telematics logger kept only about 15 % of frames in run mode (7 Nov logs). Ben has fixed it (10 Nov 2026, item I9) and will take new logs. Check them for gaps in the `0x4A1` counter. |
+| V6 | The tractor can record raw 10 ms CAN frames. | Summarised telematics data cannot fit the model. | **Settled 14 Nov 2026.** The logger kept only about 15 % of frames in run mode on 7 Nov, and about 12 % on 13 Nov. After Ben's fix, the two 14 Nov logs lost 8 `0x4A1` frames in about 200 s of key-on time (`docs/tractor/R4_2026-11-14.md`, section 1). |
 | V7 | The bench Zombie reaches run mode with ignition, start, direction and brake inputs only. | Start conditions depend on the selected vehicle type. | Read the `Ready()` and `Start()` logic of the vehicle class in the tractor's parameter file. |
 | V8 | The tractor's `regenramp` is 100 %/10 ms (no regen ramp), as the harness assumes. | It sets how fast the governor can brake an overspeed. With the default of 1, the M4 overshoot is wrong by 190 rpm. | **Decided 11 Nov 2026:** Ben will set at least 5. The M4 bench log shows the bench Zombie at 13 or more (M5c finding 2). In the harness, values of 3 and above all behave the same, so the harness keeps 100. |
-| V9 | The inverter delivers the requested torque after a 30 ms lag, as the simulator models it. | Sets overshoot and hunting at no load. With the inverter's shortfall, the tractor's R4 was much milder than the harness's (18 % pedal: 3460 rpm against 4164). | **Open, found 13 Nov 2026** (`docs/tractor/R1R2R4_2026-11-13.md`, section 4). In fast no-load transients the tractor delivered and reported 40–70 % of the request, and about 0 Nm on small regen requests, always opposing the change in speed. At low steady torque it matches. The cause (inverter damping or rate limit) needs a continuous log of R4. |
+| V9 | The inverter delivers the requested torque after a 30 ms lag, as the simulator models it. | Sets overshoot and hunting at no load. With the inverter's shortfall, the tractor's R4 was much milder than the harness's (18 % pedal: 3460 rpm against 4164). | **Found 13 Nov, measured 14 Nov 2026** (`docs/tractor/R4_2026-11-14.md`, section 4). In neutral the inverter caps torque at about 20–30 Nm (steady 42 Nm requests give 24 Nm), gives about +2 Nm for regen requests of −10 to −13 Nm near the limit, and holds torque low for about 0.5 s after a regen coast. The shaft follows the reported value. In gear on 7 Nov it delivered 100–150 Nm in full, with the same commands, so the cause is unknown and the behaviour belongs to the neutral shaft. A 28 Nm cap, 60 ms lag and no regen reproduce the tractor's R4 hunting in the harness (M5e). Open: whether a light road gear shows it (D2). |
 
 ### Risks
 
@@ -898,6 +903,28 @@ The harness differs from the steps above in three ways.
 - `regenramp` stands at 100, not the default 1. The bench Zombie's regen was never ramp-limited (V8).
 
 `sweep.py`, `run_script.py`, `sil_check.py` and `sil_replay.py` drive the harness through `tools/silport.py`, in simulated time. Every sweep row now also has `loop_ticks`, the bench's measured loop delay.
+
+### Inverter model for the neutral shaft (M5e)
+
+**Planned 14 Nov 2026, not started.** In neutral, PTO out, the tractor's inverter does not deliver the request (V9, `docs/tractor/R4_2026-11-14.md`, section 4). It caps torque at about 20–30 Nm, and near the limit it gives about +2 Nm for regen requests of −10 to −13 Nm. In the harness, a 28 Nm cap, a 60 ms lag and no regen reproduce the tractor's R4 hunting: 1816–2471 rpm at 0.71 s against 1803–2426 at 0.73 s. Full torque with the 30 ms lag hunts from about 300 to 3000 rpm. That replay stood in for "no regen" with the Zombie's `regenmax` 0, which the bench cannot use while modelling the tractor, so the plant needs its own regen limit.
+
+What to build:
+
+1. **`Tregen` in `lib/plant`.** A limit on torque that opposes rotation, applied with the envelope before the lag: when `T_req` and ω have opposite signs, clamp `|T_cmd|` to `min(Tregen, envelope)`. At standstill, treat torque as motoring. The default equals `Tmax`, so every existing preset, sweep and golden result is unchanged bit for bit. Add it at the end of the parameter table (`0x4B2` events carry the index), with NVS and preset JSON support.
+2. **Mirror it in `tools/simmodel.py`**, with a `selftest.py` check against the C++ and a native test in `test/` for the clamp, including the sign change through zero speed.
+3. **The neutral preset, with Ben's sign-off:** `Tmax` 28, `tau` 60, `Tregen` 0 on J 0.055, Tc 4.8, b 0.045, either as `noload` or as a new `neutral`, so `noload` keeps today's meaning. Ben decides which.
+4. **`analyse_tractor.py replay`** gets a `--Tregen` option, so it stops relying on the `regenmax` stand-in.
+
+Not in scope: the inverter's "half at once, half lagged" response, which would also fit run A (section 4 of the write-up). `loopcalc.py` stays linear and ignores both limits, as it ignores `Tmax` now.
+
+Acceptance:
+
+- With `Tregen` 0 and the logged `regenmax` −20, `analyse_tractor.py replay` of `logs/R4 second try.csv` gives runs B and C within 10 % of the tractor on peak-to-peak swing and period.
+- `pio test -e native` and `selftest.py` pass, and with `Tregen` left at its default every existing harness result is unchanged.
+- **Bench:** in the neutral preset at Kp 11, a pedal step held at the limit hunts with a period within 10 % of the harness's.
+- **N1** (the R4 at `govFlt` 2 on the 15 Nov field sheet) lands within 20 % of the harness's prediction, 1988–2305 rpm at 0.42 s. If it does not, record what differs before any tuning in neutral.
+
+When: after the road runs. If a light gear in D2 shows the same cap, the limit depends on more than "neutral", and this design changes before it is built.
 
 ### Gain search (M5d)
 
