@@ -81,7 +81,7 @@ def main(argv=None) -> int:
 
     params = json.load(open(a.params))
     m = sm.MotorParams(params.get("kT", 0.25), params.get("tau", 30.0),
-                       params.get("Tmax", 280.0), params.get("Pmax", 80.0))
+                       params.get("Tmax", 280.0), params.get("Pmax", 80.0), params.get("Tregen", 1000.0))
     delay = a.delay_ticks if a.delay_ticks is not None else params.get("fit", {}).get("delay_ticks", 0)
     log = loglib.load(a.log, a.dbc)
     print(loglib.summary(log))

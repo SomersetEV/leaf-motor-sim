@@ -10,6 +10,11 @@
 
 namespace plant {
 
+// Tregen at or above every possible envelope: no separate regen limit. It is
+// the top of the parameter's range, so the default never binds, whatever Tmax
+// is set to, and every result from before M5e is unchanged.
+constexpr float TREGEN_NONE_NM = 1000.0f;
+
 struct PlantParams {
     float j_kgm2;    // total inertia referred to the motor shaft
     float tc_nm;     // constant friction torque
@@ -18,6 +23,10 @@ struct PlantParams {
     float tau_ms;    // motor torque lag time constant
     float tmax_nm;   // motor torque limit
     float pmax_kw;   // motor power limit
+    // Limit on torque that opposes rotation (regen), applied with the
+    // envelope before the lag (M5e, plan section 16). The tractor's inverter
+    // gives almost none in neutral (V9).
+    float tregen_nm = TREGEN_NONE_NM;
 };
 
 // Loads beyond base friction, held constant across the sub-steps of a tick.
@@ -52,6 +61,10 @@ public:
 
     // Torque limit at speed w: min(Tmax, Pmax / |w|).
     float torque_limit_nm(float w_rad_s) const;
+    // Limit for request t_req at speed w: torque_limit_nm, and Tregen as well
+    // when the request opposes rotation. At standstill (|w| < W_EPS) every
+    // request counts as motoring.
+    float request_limit_nm(float t_req_nm, float w_rad_s) const;
 
 private:
     PlantParams p_{};

@@ -7,11 +7,15 @@ delivery, governor hunting and a harness replay (M7, plan sections 9 and 10).
     python analyse_tractor.py hunt     LOG [--win T0:T1] [--plot hunt.png]
     python analyse_tractor.py replay   LOG --win T0:T1 [--J --Tc --b --tau --Tmax --regenmax] [--plot replay.png]
     python analyse_tractor.py step     --pedal PCT [--kp --flt ...] [--J --Tc --b --tau --Tmax --regenmax]
+    python analyse_tractor.py steps    LOG --win LABEL:T0:T1 [--win ...] [--min-dT NM]
+    python analyse_tractor.py band     LOG --win LABEL:T0:T1 [--win ...]
+    python analyse_tractor.py roadnoise LOG --win LABEL:T0:T1 [--win ...] [-o fit.json]
 
 Written for the telematics logger after its 10 Nov fix, which keeps every
 frame (14 Nov 2026 logs, docs/tractor/R4_2026-11-14.md). Times are seconds
 from the first frame of the log, as loglib gives them; `check` lists the key-on
-periods and the runs in them, to choose windows from.
+periods and the runs in them, to choose windows from. `check` also prints
+wall-clock times when the log has a TIME_SYNC row.
 
 check     Per-ID gaps against each ID's own period, the key-on periods (the
           Zombie's 0x1D4 present), logger losses inside them (0x4A1 counter
@@ -41,6 +45,17 @@ replay    Runs the software-in-the-loop harness (tools/silport.py) with the
           brings the harness shaft to that speed with the governor out of the
           way, then the logged inputs take over. Prints the hunt metrics of
           both runs side by side.
+steps     J on the road, where `fit` fails: the gradient changes along a run
+          and a 2-3 Hz road oscillation swamps dw/dt (road_2026-11-22.md).
+          At every step of at least --min-dT in reported torque, speed is fitted
+          with a straight line over 0.8 s either side (0.15 s clear of the
+          step), and J = dT / d(dw/dt). Grade and drag barely change across
+          a step, so they cancel. Prints each step and the median per LABEL.
+band      RMS of speed and requested torque in the 1.5-4 Hz band, split into
+          governor binding, driving (|T| > 10 Nm) and coasting (|T| < 1 Nm),
+          above 1200 rpm, with the band's peak frequency. If the coasts carry
+          as much as the binding stretches, the road drives the oscillation,
+          not the governor.
 
 The default plant is the neutral shaft, PTO out, fitted from the 14 Nov logs.
 Needs the tools/ requirements; the replay needs g++ and the Zombie tree, as
@@ -132,6 +147,12 @@ def cmd_check(a):
     spans = list(zip(np.r_[tz[0], tz[cut + 1]], np.r_[tz[cut], tz[-1]]))
     t4 = t[ids == 0x4A1]
     c4 = np.array([fr.data[i][7] for i in np.flatnonzero(ids == 0x4A1)]) if len(t4) else np.array([])
+
+    def clock(x):
+        if not fr.start_unix_s:
+            return ""
+        import datetime
+        return datetime.datetime.fromtimestamp(fr.start_unix_s + x, datetime.timezone.utc).strftime(" (%H:%M:%S UTC)")
     print("\nKey-on periods (0x1D4 present) and logger losses inside them:")
     total_missing = 0
     for s0, s1 in spans:
@@ -140,7 +161,7 @@ def cmd_check(a):
         m = (t4 >= s0) & (t4 <= s1)
         missing = int(np.sum((np.diff(c4[m].astype(int)) - 1) % 256)) if m.sum() > 1 else 0
         total_missing += missing
-        print(f"  {s0:7.2f} - {s1:7.2f} s: 0x1D4 kept {len(z) / ((s1 - s0) / 0.01 + 1):6.1%}, "
+        print(f"  {s0:7.2f} - {s1:7.2f} s{clock(s0)}: 0x1D4 kept {len(z) / ((s1 - s0) / 0.01 + 1):6.1%}, "
               f"longest gap {dz.max() * 1000 if len(dz) else 0:.0f} ms, gaps over 25 ms {int(np.sum(dz > 0.025))}; "
               f"0x4A1 frames missing {missing}" + ("" if m.any() else " (GovLog off)"))
     print(f"  total 0x4A1 frames missing: {total_missing}")
@@ -412,7 +433,8 @@ def replay(g, a, log=print):
             drain(keep)
 
         cmd("preset default")
-        for k, v in (("J", a.J), ("Tc", a.Tc), ("b", a.b), ("c", 0), ("tau", a.tau), ("Tmax", a.Tmax)):
+        for k, v in (("J", a.J), ("Tc", a.Tc), ("b", a.b), ("c", 0), ("tau", a.tau), ("Tmax", a.Tmax),
+                     ("Tregen", a.Tregen)):
             cmd(f"set {k} {v:g}")
         cmd("zset GovLog 1")
         cmd("canlog 1")
@@ -453,7 +475,8 @@ def replay(g, a, log=print):
 def cmd_replay(a):
     g = load(a.log).grid.loc[a.win[1]:a.win[2]]
     regen = "logged" if a.regenmax is None else f"{a.regenmax:g}"
-    print(f"plant J {a.J:g} Tc {a.Tc:g} b {a.b:g}; inverter tau {a.tau:g} ms, Tmax {a.Tmax:g} Nm, regenmax {regen}")
+    print(f"plant J {a.J:g} Tc {a.Tc:g} b {a.b:g}; inverter tau {a.tau:g} ms, Tmax {a.Tmax:g} Nm, "
+          f"Tregen {a.Tregen:g} Nm, regenmax {regen}")
     t, vs = replay(g, a)
     vb = g[loglib.SPEED].to_numpy(float)[:len(t)]
     ok = np.isfinite(vb)
@@ -500,11 +523,180 @@ def cmd_step(a):
     return 0
 
 
+# ---- steps -------------------------------------------------------------------
+
+STEP_W = 0.8      # s of speed fitted either side of a torque step
+STEP_GAP = 0.15   # s left clear either side of the step's centre
+
+
+def torque_steps(g, t0, t1, min_dT):
+    """[(t, rpm, T1, T2, a1, a2, J)] for every step in reported torque."""
+    s = g.loc[t0:t1]
+    t = s.index.to_numpy()
+    rep = s[REP].to_numpy(float)
+    w = s[loglib.SPEED].to_numpy(float) * RPM
+    tm = np.convolve(np.nan_to_num(rep), np.ones(10) / 10, "same")
+    tm[~np.isfinite(rep)] = np.nan
+    n = 15                                   # 0.3 s change, centred
+    d = np.full(len(t), np.nan)
+    d[n:-n] = tm[2 * n:] - tm[:-2 * n]
+    out, i = [], 0
+    skip = int((STEP_GAP + STEP_W) / loglib.GRID_S)
+    while i < len(t):
+        if not (np.isfinite(d[i]) and abs(d[i]) >= min_dT):
+            i += 1
+            continue
+        k = i + int(np.argmax(np.abs(np.nan_to_num(d[i:i + 40]))))
+        fits = []
+        for m in ((t >= t[k] - STEP_GAP - STEP_W) & (t < t[k] - STEP_GAP),
+                  (t > t[k] + STEP_GAP) & (t <= t[k] + STEP_GAP + STEP_W)):
+            m &= np.isfinite(w) & np.isfinite(rep)
+            if m.sum() < 0.8 * STEP_W / loglib.GRID_S or np.min(np.abs(w[m])) < W_MIN_RPM * RPM:
+                break
+            fits.append((np.polyfit(t[m], w[m], 1)[0], float(np.mean(rep[m]))))
+        if len(fits) == 2:
+            (a1, T1), (a2, T2) = fits
+            if abs(T2 - T1) >= min_dT and abs(a2 - a1) > 1e-3:
+                out.append((t[k], w[k] / RPM, T1, T2, a1, a2, (T2 - T1) / (a2 - a1)))
+        i = k + skip
+    return out
+
+
+def cmd_steps(a):
+    g = load(a.log).grid
+    groups = {}
+    for label, t0, t1 in a.win:
+        groups.setdefault(label, []).extend(torque_steps(g, t0, t1, a.min_dT))
+    print(f"{'window':10s} {'t s':>8} {'rpm':>6} {'T1 Nm':>6} {'T2 Nm':>6} {'a1':>7} {'a2':>7} {'J':>6}")
+    summary = []
+    for label, rows in groups.items():
+        for r in rows:
+            print(f"{label:10s} {r[0]:8.2f} {r[1]:6.0f} {r[2]:6.1f} {r[3]:6.1f} {r[4]:7.2f} {r[5]:7.2f} {r[6]:6.2f}")
+        j = np.array([r[6] for r in rows])
+        j = j[(j > 0) & (j < 20)]
+        if len(j):
+            summary.append(f"{label:10s} J median {np.median(j):.2f} kg.m2, IQR {np.percentile(j, 25):.2f}-"
+                           f"{np.percentile(j, 75):.2f}, {len(j)} steps")
+    print("\n" + "\n".join(summary))
+    return 0
+
+
+# ---- band --------------------------------------------------------------------
+
+def cmd_band(a):
+    from scipy.signal import butter as _butter, sosfiltfilt, welch
+    g = load(a.log).grid
+    sos = _butter(2, [1.5, 4.0], "bandpass", fs=1 / loglib.GRID_S, output="sos")
+    print(f"{'window':10s} {'state':>8} {'s':>5} {'speed rms rpm':>13} {'request rms Nm':>14} {'peak Hz':>7}")
+    for label, t0, t1 in a.win:
+        s = g.loc[t0:t1]
+        sp = s[loglib.SPEED].to_numpy(float)
+        req = s[loglib.REQ_RAW].to_numpy(float) * 0.25
+        rep = s[REP].to_numpy(float)
+        bind = s[BIND].ffill().to_numpy(float) > 0.5
+        ok = np.isfinite(sp) & np.isfinite(req) & np.isfinite(rep) & (np.abs(np.nan_to_num(sp)) > 1200)
+        acc = {"binding": [], "driving": [], "coasting": []}
+        for i0, i1 in contiguous(ok, 300):
+            bs, bq = sosfiltfilt(sos, sp[i0:i1]), sosfiltfilt(sos, req[i0:i1])
+            inner = np.zeros(i1 - i0, bool)
+            inner[50:-50] = True
+            r, b = np.abs(rep[i0:i1]), bind[i0:i1]
+            for k, m in (("binding", b), ("driving", ~b & (r > 10)), ("coasting", ~b & (r < 1))):
+                if (m & inner).any():
+                    acc[k].append((bs[m & inner], bq[m & inner], sp[i0:i1]))
+        for k, v in acc.items():
+            bs = np.concatenate([x[0] for x in v]) if v else np.array([])
+            if len(bs) < 200:
+                continue
+            bq = np.concatenate([x[1] for x in v])
+            x = max(v, key=lambda e: len(e[2]))[2]
+            f, p = welch(x - np.convolve(x, np.ones(101) / 101, "same"), fs=1 / loglib.GRID_S,
+                         nperseg=min(512, len(x)))
+            m = (f > 1.0) & (f < 6.0)
+            print(f"{label:10s} {k:>8} {len(bs) * loglib.GRID_S:5.0f} {np.sqrt(np.mean(bs ** 2)):13.1f} "
+                  f"{np.sqrt(np.mean(bq ** 2)):14.1f} {f[m][np.argmax(p[m])]:7.2f}")
+    return 0
+
+
+# ---- roadnoise -----------------------------------------------------------------
+
+def _hp_segments(g, t0, t1):
+    """Speed above 1200 rpm on stretches of at least 4 s, through a 1 Hz
+    zero-phase high-pass (rpm)."""
+    s = g.loc[t0:t1, loglib.SPEED].to_numpy(float)
+    b, a = butter(2, 1.0 * 2 * loglib.GRID_S, "high")
+    ok = np.isfinite(s) & (np.abs(np.nan_to_num(s)) > 1200)
+    return [filtfilt(b, a, s[i0:i1])[100:-100] for i0, i1 in contiguous(ok, 400)]
+
+
+def _psd(segs, nper=256):
+    from scipy.signal import welch
+    acc, n = 0.0, 0
+    for x in segs:
+        if len(x) >= nper:
+            f, p = welch(x, fs=1 / loglib.GRID_S, nperseg=nper)
+            acc, n = acc + p * len(x), n + len(x)
+    return f, acc / n
+
+
+def cmd_roadnoise(a):
+    """The simulator's band-limited speed noise (noise, noise_fc, noise_bw)
+    fitted to the road oscillation: spectrum shape over 1-8 Hz on a log
+    scale, level from the 1-8 Hz power, both through the same 1 Hz
+    high-pass. Checks what gets through the governor's filter."""
+    import simmodel as sm
+    from scipy.signal import lfilter
+    g = load(a.log).grid
+    groups = {}
+    for label, t0, t1 in a.win:
+        groups.setdefault(label, []).extend(_hp_segments(g, t0, t1))
+    rng = np.random.default_rng(5)
+    white = rng.standard_normal(60000)
+    b_hp, a_hp = butter(2, 1.0 * 2 * loglib.GRID_S, "high")
+    out = {}
+    print(f"{'window':10s} {'s':>4} {'1-8 Hz rms':>10} {'noise':>6} {'fc Hz':>6} {'bw Hz':>6} {'log err':>7}"
+          f"   governor filter, tractor / model rpm: shift 4, shift 2")
+    for label, segs in groups.items():
+        segs = [x for x in segs if len(x) >= 256]
+        if not segs:
+            print(f"{label:10s} no stretch of 4 s above 1200 rpm")
+            continue
+        f, pt = _psd(segs)
+        band = (f >= 1.0) & (f <= 8.0)
+        best = None
+        for fc in np.arange(1.5, 5.01, 0.1):
+            for bw in np.arange(0.5, 5.01, 0.25):
+                bb, aa, sd1 = sm.design_bandpass(fc, bw)
+                x = filtfilt(b_hp, a_hp, lfilter(bb, aa, white) / sd1)
+                fm, pm = _psd([x])
+                r = np.log(pt[band]) - np.log(pm[band])
+                c = float(np.mean(r))
+                err = float(np.sqrt(np.mean((r - c) ** 2)))
+                if best is None or err < best[0]:
+                    best = (err, fc, bw, float(np.exp(c / 2)), pm * np.exp(c))
+        err, fc, bw, sd, pm = best
+
+        def gov(p, k):
+            return float(np.sqrt(np.sum(p[1:] * sm.gov_filter_gain(f[1:], k) ** 2) * (f[1] - f[0])))
+        rms = float(np.sqrt(np.sum(pt[band]) * (f[1] - f[0])))
+        secs = sum(len(x) for x in segs) * loglib.GRID_S
+        print(f"{label:10s} {secs:4.0f} {rms:10.1f} {sd:6.1f} {fc:6.1f} {bw:6.2f} {err:7.2f}"
+              f"   {gov(pt, 4):5.1f} / {gov(pm, 4):5.1f}, {gov(pt, 2):5.1f} / {gov(pm, 2):5.1f}")
+        out[label] = {"noise": round(sd, 1), "noise_fc": round(float(fc), 1), "noise_bw": float(bw),
+                      "log_rms_err": err}
+    if a.out:
+        Path(a.out).write_text(json.dumps(out, indent=2))
+        print("written", a.out)
+    return 0
+
+
 def plant_args(c):
     for k, v in NEUTRAL.items():
         c.add_argument(f"--{k}", type=float, default=v, help=f"plant (default {v}: neutral, PTO out)")
     c.add_argument("--tau", type=float, default=30.0, help="inverter torque lag, ms (default 30)")
     c.add_argument("--Tmax", type=float, default=280.0, help="inverter torque cap, Nm, both ways (default 280)")
+    c.add_argument("--Tregen", type=float, default=1000.0,
+                   help="plant regen limit, Nm (M5e; default 1000 = none). 0 is the neutral inverter")
     c.add_argument("--out", help="the harness's bus log (candump)")
     c.add_argument("--zombie", help="Stm32-vcu tree (default ZOMBIE_DIR or ../Stm32-vcu)")
 
@@ -543,9 +735,23 @@ def main(argv=None):
     c.add_argument("--revlim", type=float, default=2200.0)
     c.add_argument("--throtramp", type=float, default=1.0, help="as logged on the tractor (default 1)")
     c.add_argument("--regenmax", type=float, help="Zombie regenmax (default -20, the tractor's)")
+    c = sub.add_parser("steps", help="J from steps in reported torque (road runs)")
+    c.add_argument("log")
+    c.add_argument("--win", type=window, action="append", required=True,
+                   help="LABEL:T0:T1, repeatable; same LABEL pools its steps")
+    c.add_argument("--min-dT", type=float, default=25.0, help="smallest torque step, Nm (default 25)")
+    c = sub.add_parser("band", help="1.5-4 Hz speed and torque ripple by governor state")
+    c.add_argument("log")
+    c.add_argument("--win", type=window, action="append", required=True, help="LABEL:T0:T1, repeatable")
+    c = sub.add_parser("roadnoise", help="fit the simulator's band noise to the road oscillation")
+    c.add_argument("log")
+    c.add_argument("--win", type=window, action="append", required=True,
+                   help="LABEL:T0:T1, repeatable; same LABEL fits together")
+    c.add_argument("-o", "--out", help="JSON of the fits")
     a = ap.parse_args(argv)
     return {"check": cmd_check, "fit": cmd_fit, "inverter": cmd_inverter, "hunt": cmd_hunt,
-            "replay": cmd_replay, "step": cmd_step}[a.cmd](a)
+            "replay": cmd_replay, "step": cmd_step, "steps": cmd_steps, "band": cmd_band,
+            "roadnoise": cmd_roadnoise}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -9,8 +9,10 @@
 //   synth_log baler <out.csv> <truth.csv> [key=value ...]
 //   synth_log replay <profile.csv> <out.csv>
 //   synth_log speednoise <out.csv> [noise= fc= bw= ticks=]   (lib/sensor noise, one value a tick)
+//   synth_log regen <out.csv> [key=value ...]   (scripted requests through zero speed, per tick:
+//                                               start speed, request, mean motor torque)
 //
-// Keys: J Tc b c tau Tmax Pmax kT (model), drop=<n> (drop n 0x4A1 frames),
+// Keys: J Tc b c tau Tmax Pmax Tregen kT (model), drop=<n> (drop n 0x4A1 frames),
 // pulse_nm pulse_period_ms pulse_duty_pct (baler load), seconds.
 
 #include <math.h>
@@ -51,6 +53,7 @@ static bool set_opt(Opts &o, const char *kv) {
     else if (!strcmp(key, "tau")) o.p.tau_ms = v;
     else if (!strcmp(key, "Tmax")) o.p.tmax_nm = v;
     else if (!strcmp(key, "Pmax")) o.p.pmax_kw = v;
+    else if (!strcmp(key, "Tregen")) o.p.tregen_nm = v;
     else if (!strcmp(key, "kT")) o.kt = v;
     else if (!strcmp(key, "drop")) o.drop = (int)v;
     else if (!strcmp(key, "pulse_nm")) o.pulse_nm = v;
@@ -224,6 +227,32 @@ static int speednoise(const Opts &o, const char *out_path) {
     return 0;
 }
 
+// The plant alone under scripted requests: motoring up, regen down through
+// zero into reverse, then motoring the other way and regen back. Per tick:
+// the speed at its start (rad/s), the request and the mean motor torque over
+// its ten sub-steps, which simmodel.motor_torque_tick_avg reproduces.
+static int regen(const Opts &o, const char *out_path) {
+    FILE *out = fopen(out_path, "w");
+    if (!out) return 1;
+    plant::Plant m(o.p);
+    plant::TickLoads none;
+    fprintf(out, "w_start,t_req,t_motor_mean\n");
+    struct Seg { float nm; int ticks; } segs[] = {
+        {60.0f, 50}, {-80.0f, 150}, {60.0f, 200}, {0.0f, 30}, {-40.0f, 60}};
+    for (const Seg &s : segs) {
+        for (int i = 0; i < s.ticks; i++) {
+            float w0 = m.w_rad_s(), sum = 0.0f;
+            for (int k = 0; k < 10; k++) {
+                m.substep(s.nm, none, 0.001f);
+                sum += m.t_motor_nm();
+            }
+            fprintf(out, "%.6f,%.3f,%.6f\n", w0, s.nm, sum / 10.0f);
+        }
+    }
+    fclose(out);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc < 3) {
         fprintf(stderr, "usage: synth_log accel_coast|baler|replay ...\n");
@@ -242,6 +271,7 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "baler") && argc >= 4) return baler(o, argv[2], argv[3]);
     if (!strcmp(mode, "replay") && argc >= 4) return replay(argv[2], argv[3]);
     if (!strcmp(mode, "speednoise")) return speednoise(o, argv[2]);
+    if (!strcmp(mode, "regen")) return regen(o, argv[2]);
     fprintf(stderr, "unknown mode\n");
     return 1;
 }

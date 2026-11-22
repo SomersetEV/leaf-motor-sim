@@ -23,6 +23,7 @@ const ParamInfo PARAMS[PARAM_COUNT] = {
     {"noise_fc", "Hz",         0.0f,   45.0f},   // 0 = white; must stay below 50 Hz
     {"noise_bw", "Hz",         0.5f,   50.0f},
     {"rptdelay", "ms",         0.0f,   50.0f},   // SpeedReport::DELAY_MAX_MS
+    {"Tregen",  "Nm",          0.0f,   1000.0f}, // 1000 (plant::TREGEN_NONE_NM) = no regen limit
 };
 
 int param_index(const char *name) {
@@ -47,7 +48,8 @@ float &param_ref(SimParams &p, int index) {
     case 11: return p.inv_c;
     case 12: return p.noise_fc_hz;
     case 13: return p.noise_bw_hz;
-    default: return p.rptdelay_ms;
+    case 14: return p.rptdelay_ms;
+    default: return p.plant.tregen_nm;
     }
 }
 

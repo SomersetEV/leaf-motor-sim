@@ -1,0 +1,60 @@
+﻿N1 (govFlt 2), M5e plan model: 14 Nov neutral plant, 28 Nm cap, 60 ms lag, regenmax 0
+plant J 0.0545 Tc 3.6 b 0.053; inverter tau 60 ms, Tmax 28 Nm, regenmax 0
+speed, harness minus tractor: RMS 228 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor    1248.85  1259.53     4.6       2327     2080   2226   146     0.29
+tractor    1264.99  1275.68     5.3       2474     2091   2235   144     0.27
+tractor    1280.69  1288.78     6.1       2512     2064   2264   200     0.31
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness    1248.87  1259.53     4.6       2264     2008   2260   252     0.43
+harness    1265.07  1275.68     5.3       2319     1992   2299   308     0.42
+harness    1280.79  1288.78     6.1       2320     1988   2305   318     0.42
+written docs\tractor\results\2026-11-22\replay_N1_cap28.png
+
+N1, delivery 0.6 of the request (22 Nov plant J 0.052 Tc 2.5 b 0.035 divided by 0.6), 30 ms lag, regenmax 0
+plant J 0.087 Tc 4.2 b 0.058; inverter tau 30 ms, Tmax 280 Nm, regenmax 0
+speed, harness minus tractor: RMS 276 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor    1248.85  1259.53     4.6       2327     2080   2226   146     0.29
+tractor    1264.99  1275.68     5.3       2474     2091   2235   144     0.27
+tractor    1280.69  1288.78     6.1       2512     2064   2264   200     0.31
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness    1249.56  1259.53     4.6       2210     2094   2209   114     0.34
+harness    1264.99  1275.68     5.3       2306     2070   2233   164     0.33
+harness    1280.73  1288.78     6.1       2361     2057   2254   197     0.33
+written docs\tractor\results\2026-11-22\replay_N1_ratio06.png
+
+neutral govFlt 4, M5e plan model
+plant J 0.0545 Tc 3.6 b 0.053; inverter tau 60 ms, Tmax 28 Nm, regenmax 0
+speed, harness minus tractor: RMS 284 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor    1171.07  1181.55     4.1       2641     1969   2309   339     0.66
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness    1171.00  1181.55     4.1       2546     1900   2320   420     0.76
+
+neutral govFlt 4, delivery 0.6, 30 ms lag
+plant J 0.087 Tc 4.2 b 0.058; inverter tau 30 ms, Tmax 280 Nm, regenmax 0
+speed, harness minus tractor: RMS 308 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor    1171.07  1181.55     4.1       2641     1969   2309   339     0.66
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness    1171.55  1181.55     4.1       2269     2066   2228   162     0.64
+
+gear A hold (D2), J 3.5, load 35.5 Nm as Tc, b 0
+plant J 3.5 Tc 35.5 b 0; inverter tau 30 ms, Tmax 280 Nm, regenmax logged
+spin-up: harness at 1275 rpm for the logged 1278 rpm after 13.7 s
+speed, harness minus tractor: RMS 14 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor     844.03   855.28    42.8       2170     2099   2176    77     0.62
+harness   approach  release pedal % first peak held min    max   p2p period s
+written docs\tractor\results\2026-11-22\replay_A.png
+
+gear C, D3 uphill, J 0.55, load 82 Nm as Tc, b 0
+plant J 0.55 Tc 82 b 0; inverter tau 30 ms, Tmax 280 Nm, regenmax logged
+spin-up: harness at 144 rpm for the logged 138 rpm after 6.3 s
+speed, harness minus tractor: RMS 720 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor    1032.22  1049.98    22.7       2234     1953   2151   199     0.37
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness    1034.77  1049.21    41.6       2398     2050   2061    10      nan
+written docs\tractor\results\2026-11-22\replay_C_D3up.png

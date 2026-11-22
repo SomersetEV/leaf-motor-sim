@@ -23,6 +23,21 @@ class MotorParams:
     tau_ms: float = 30.0    # torque lag
     tmax_nm: float = 280.0  # plan V2, VERIFY
     pmax_kw: float = 80.0   # plan V2, VERIFY
+    tregen_nm: float = 1000.0  # regen limit (M5e); 1000 = none, as plant::TREGEN_NONE_NM
+
+
+W_EPS = 0.01  # rad/s, plant::Plant::W_EPS: below this every request counts as motoring
+
+
+def request_limit(t_req: float, w: float, m: MotorParams) -> float:
+    """plant::Plant::request_limit_nm: the envelope min(Tmax, Pmax/|w|), and
+    Tregen as well when the request opposes rotation."""
+    aw = abs(w)
+    pmax = m.pmax_kw * 1000.0
+    lim = m.tmax_nm if aw * m.tmax_nm <= pmax else pmax / aw
+    if aw >= W_EPS and t_req * w < 0 and m.tregen_nm < lim:
+        lim = m.tregen_nm
+    return lim
 
 
 def requested_torque(raw: np.ndarray, kT: float, delay_ticks: int = 0) -> np.ndarray:
@@ -43,11 +58,11 @@ def motor_torque_tick_avg(t_req: np.ndarray, w: np.ndarray, m: MotorParams) -> n
 
     Reproduces lib/plant: ten 1 ms sub-steps per tick, each updating the lag
     and then applying the new value for the whole sub-step. The envelope uses
-    the speed at the start of the tick.
+    the speed at the start of the tick (lib/plant re-checks it every sub-step,
+    which differs only in a tick where the shaft passes through zero).
     """
     t_req = np.asarray(t_req, dtype=float)
     w = np.nan_to_num(np.asarray(w, dtype=float))
-    pmax = m.pmax_kw * 1000.0
     out = np.zeros_like(t_req)
     tm = 0.0
     a = 1.0 - np.exp(-(DT / SUBSTEPS) / (m.tau_ms / 1000.0)) if m.tau_ms > 0 else 1.0
@@ -55,8 +70,7 @@ def motor_torque_tick_avg(t_req: np.ndarray, w: np.ndarray, m: MotorParams) -> n
     r = (1.0 - a) ** np.arange(1, SUBSTEPS + 1)
     r_mean, r_end = r.mean(), r[-1]
     for k in range(len(t_req)):
-        aw = abs(w[k - 1]) if k > 0 else 0.0
-        lim = m.tmax_nm if aw * m.tmax_nm <= pmax else pmax / aw
+        lim = request_limit(t_req[k], w[k - 1] if k > 0 else 0.0, m)
         tc = min(max(t_req[k], -lim), lim)
         out[k] = tc + (tm - tc) * r_mean
         tm = tc + (tm - tc) * r_end

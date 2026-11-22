@@ -1,0 +1,29 @@
+# Road, gear B (4 high, 7 mph at 1800 rpm): as sweep_road_a.yaml, for gear B.
+#
+# Model (also the preset road_b): J 0.85 kg.m2; road load 25 Nm at the motor
+# as Tc, b 0; road oscillation noise 37.4, noise_fc 2.6, noise_bw 0.75
+# (docs/tractor/road_2026-11-22.md).
+#
+# Hill: D3's +60 / -31 Nm in gear C, scaled by sqrt((0.85 - 0.055) /
+# (0.56 - 0.055)) = 1.25: +75 and -40 Nm.
+#
+# loopcalc at Kp 11: 37 degrees at govFlt 4, 60 at govFlt 2.
+#   python sweep.py scripts/sweep_road_b.yaml --port sil --out <folder>
+load:
+  preset: road_b
+  grad: [[0, 0], [10, 0], [18, 75], [33, 75], [43, -40], [58, -40], [66, 0], [80, 0]]
+settle_s: 8
+run_s: 80
+tail_s: 4
+base: {govKp: 11, govKi: 0, govKd: 0, govFlt: 4,
+       sim: {J: 0.85, Tc: 25, b: 0, c: 0, noise: 37.4, noise_fc: 2.6, noise_bw: 0.75}}
+sets:
+  - {}                                # the tractor today
+  - {govFlt: 2}
+  - {govKi: 1}
+  - {govKi: 1, govFlt: 2}
+  - {govKp: 6}
+  - {govKp: 6, govFlt: 2}
+  - {govKp: 20}
+  - {govKp: 20, govFlt: 2}
+  - {govFlt: 2, sim: {noise: 0}}      # no road oscillation

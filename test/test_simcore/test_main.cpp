@@ -208,6 +208,25 @@ static void test_builtin_presets() {
     TEST_ASSERT_TRUE(builtin_preset("default", base, p));
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, base.plant.j_kgm2, p.params.plant.j_kgm2);
     TEST_ASSERT_FLOAT_WITHIN(1e-6f, base.plant.b_nms, p.params.plant.b_nms);
+    // Tregen defaults to "none" everywhere except the neutral inverter
+    TEST_ASSERT_EQUAL_FLOAT(plant::TREGEN_NONE_NM, p.params.plant.tregen_nm);
+    TEST_ASSERT_TRUE(builtin_preset("neutral", base, p));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.055f, p.params.plant.j_kgm2);
+    TEST_ASSERT_EQUAL_FLOAT(28.0f, p.params.plant.tmax_nm);
+    TEST_ASSERT_EQUAL_FLOAT(60.0f, p.params.plant.tau_ms);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, p.params.plant.tregen_nm);
+    // Road presets: measured J, road load as Tc, road oscillation as band noise
+    TEST_ASSERT_TRUE(builtin_preset("road_a", base, p));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 3.5f, p.params.plant.j_kgm2);
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 37.0f, p.params.plant.tc_nm);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, p.params.plant.b_nms);
+    TEST_ASSERT_TRUE(p.params.noise_fc_hz > 0.0f);
+    TEST_ASSERT_EQUAL_FLOAT(plant::TREGEN_NONE_NM, p.params.plant.tregen_nm);
+    TEST_ASSERT_TRUE(builtin_preset("road_c", base, p));
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.56f, p.params.plant.j_kgm2);
+    // Tregen is a JSON key like any other parameter
+    TEST_ASSERT_NULL(preset_from_json("noload", "{\"Tregen\": 2}", base, p));
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, p.params.plant.tregen_nm);
     TEST_ASSERT_FALSE(builtin_preset("nonsense", base, p));
 }
 

@@ -1,0 +1,18 @@
+﻿window        state     s speed rms rpm request rms Nm peak Hz
+A_D1        driving    28          11.1            3.0    3.32
+A_D1       coasting    11          12.6            1.0    3.32
+A_D2        binding    25           9.2            1.9    3.12
+A_D2        driving    21          14.2            3.9    3.12
+B_1428      binding     7          49.3            7.8    2.73
+B_1428      driving    25          31.2            6.0    2.73
+B_1428     coasting     5          40.1            2.2    2.73
+B_1432      binding    52          31.9            6.4    2.73
+B_1432      driving     6          32.4            5.0    2.54
+C_1435      binding    15          34.3            7.4    3.32
+C_1435      driving     4          26.7            6.8    3.32
+C_D3        binding    60          26.8            5.2    2.34
+C_D3        driving     8          25.8            4.4    2.34
+neutral_f4  binding     3          54.7            7.6    1.17
+neutral_f4  driving     5          28.4            4.8    1.17
+N1_f2       binding    16          42.0            9.3    3.52
+N1_f2       driving     8          36.8           11.5    3.52

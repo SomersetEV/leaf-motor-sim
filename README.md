@@ -50,7 +50,7 @@ mark <n> | fault inv <0|1> | stream <0|1> [divider] | canlog <0|1> [all]
 zget <name> | zset <name> <value>   (Zombie governor params over SDO)
 ```
 
-`params` lists every model parameter with its unit and range. Besides the plant (`J`, `Tc`, `b`, `c`, `tau`, `Tmax`, `Pmax`, `kT`), there are `udc`, the temperatures, and the reported speed's `noise` (rpm), `noise_fc` and `noise_bw` (Hz; `noise_fc` 0 is white noise) and `rptdelay` (ms). The tractor's speed ripple is `set noise 11`, `set noise_fc 6`, `set noise_bw 4`. A `preset` or `mark` restarts the noise, so a script repeats exactly.
+`params` lists every model parameter with its unit and range. Besides the plant (`J`, `Tc`, `b`, `c`, `tau`, `Tmax`, `Pmax`, `kT`, and `Tregen`, a cap on regen torque that defaults to 1000, none), there are `udc`, the temperatures, and the reported speed's `noise` (rpm), `noise_fc` and `noise_bw` (Hz; `noise_fc` 0 is white noise) and `rptdelay` (ms). The tractor's speed ripple is `set noise 11`, `set noise_fc 6`, `set noise_bw 4`. A `preset` or `mark` restarts the noise, so a script repeats exactly.
 
 ## Status
 
@@ -65,6 +65,7 @@ zget <name> | zset <name> <value>   (Zombie governor params over SDO)
 | M5b Review improvements (plan section 15) | Built 10 Nov 2026, awaiting bench test: [docs/bench/M5b_review_improvements.md](docs/bench/M5b_review_improvements.md) |
 | M5c Loop calculator and software-in-the-loop (plan section 16) | Built 11 Nov 2026; reproduces the 3 Nov bench runs: [docs/bench/M5c_sil.md](docs/bench/M5c_sil.md) |
 | M5d Gain search | Planned (plan section 16) |
+| M5e Regen limit, neutral and road presets (plan section 16) | Built 22 Nov 2026, awaiting bench test: [docs/bench/M5e_regen_road_presets.md](docs/bench/M5e_regen_road_presets.md) |
 | M6 SD profiles and PC tools | Bench tested 3 Nov 2026: [docs/bench/M6_sd_profiles_tools.md](docs/bench/M6_sd_profiles_tools.md) |
-| M7 Tractor capture, runs R1 to R7 | Ben |
+| M7 Tractor capture, runs R1 to R7 | Ben. Neutral (13, 14 Nov) and road runs D1–D3 (22 Nov) captured: [docs/tractor/road_2026-11-22.md](docs/tractor/road_2026-11-22.md). Tractor off the road for now. |
 | M8, M9 Validation and tuning | Need M7 logs |

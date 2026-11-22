@@ -1,0 +1,20 @@
+{
+  "A": {
+    "noise": 11.6,
+    "noise_fc": 2.5,
+    "noise_bw": 1.25,
+    "log_rms_err": 0.8970143281197004
+  },
+  "B": {
+    "noise": 37.4,
+    "noise_fc": 2.6,
+    "noise_bw": 0.75,
+    "log_rms_err": 0.4406075661391679
+  },
+  "C": {
+    "noise": 33.9,
+    "noise_fc": 2.4,
+    "noise_bw": 0.75,
+    "log_rms_err": 0.33097601409879807
+  }
+}

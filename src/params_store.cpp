@@ -5,7 +5,7 @@
 #include "param_table.h"
 
 // Bump when SimParams changes layout, so an old blob is ignored.
-static constexpr uint32_t PARAMS_LAYOUT = 2;  // 2: noise_fc, noise_bw, rptdelay
+static constexpr uint32_t PARAMS_LAYOUT = 3;  // 2: noise_fc, noise_bw, rptdelay; 3: Tregen
 
 bool params_load(SimParams &p) {
     Preferences prefs;

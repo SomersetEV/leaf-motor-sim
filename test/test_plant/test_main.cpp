@@ -163,6 +163,62 @@ static void test_active_load_drives_shaft() {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, q.w_rad_s());
 }
 
+// ---- Regen limit (M5e) ----------------------------------------------------
+
+static void test_regen_limit_default_never_binds() {
+    PlantParams pp = ideal(0.3f);
+    TEST_ASSERT_EQUAL_FLOAT(TREGEN_NONE_NM, pp.tregen_nm);
+    Plant p(pp);
+    run(p, 30.0f, 1.0f);                 // about 100 rad/s forward
+    p.substep(-900.0f, {}, DT);
+    TEST_ASSERT_EQUAL_FLOAT(-900.0f, p.t_cmd_nm());
+}
+
+static void test_regen_limit_clamps_only_opposing_torque() {
+    PlantParams pp = ideal(0.3f);
+    pp.tregen_nm = 10.0f;
+    Plant p(pp);
+    run(p, 30.0f, 1.0f);                 // motoring is not limited
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 100.0f, p.w_rad_s());
+    TEST_ASSERT_EQUAL_FLOAT(30.0f, p.t_cmd_nm());
+    p.substep(-50.0f, {}, DT);           // regen: clamped to Tregen
+    TEST_ASSERT_EQUAL_FLOAT(-10.0f, p.t_cmd_nm());
+    TEST_ASSERT_TRUE(p.clipping());
+    TEST_ASSERT_EQUAL_FLOAT(10.0f, p.request_limit_nm(-50.0f, 100.0f));
+    TEST_ASSERT_EQUAL_FLOAT(1000.0f, p.request_limit_nm(50.0f, 100.0f));
+    // Reverse rotation: positive torque is the regen direction
+    TEST_ASSERT_EQUAL_FLOAT(10.0f, p.request_limit_nm(50.0f, -100.0f));
+    TEST_ASSERT_EQUAL_FLOAT(1000.0f, p.request_limit_nm(-50.0f, -100.0f));
+    // The envelope still wins when it is lower than Tregen
+    pp.tmax_nm = 5.0f;
+    Plant q(pp);
+    TEST_ASSERT_EQUAL_FLOAT(5.0f, q.request_limit_nm(-50.0f, 100.0f));
+}
+
+static void test_regen_limit_through_zero_speed() {
+    PlantParams pp = ideal(0.3f);
+    pp.tregen_nm = 6.0f;
+    Plant p(pp);
+    run(p, 30.0f, 0.2f);                 // about 20 rad/s forward
+    float w0 = p.w_rad_s();
+    TEST_ASSERT_TRUE(w0 > 19.0f);
+    // -30 Nm requested: only -6 Nm until the shaft stops (6 / 0.3 = 20 rad/s²)
+    run(p, -30.0f, 0.5f);
+    TEST_ASSERT_FLOAT_WITHIN(0.2f, w0 - 10.0f, p.w_rad_s());
+    // Through zero: the full request once the shaft is held or reversing
+    bool reversed = false;
+    for (int i = 0; i < 2000 && !reversed; i++) {
+        p.substep(-30.0f, {}, DT);
+        reversed = p.w_rad_s() < -1.0f;
+    }
+    TEST_ASSERT_TRUE(reversed);
+    TEST_ASSERT_EQUAL_FLOAT(-30.0f, p.t_cmd_nm());
+    // At standstill every request counts as motoring
+    Plant s(pp);
+    s.substep(-30.0f, {}, DT);
+    TEST_ASSERT_EQUAL_FLOAT(-30.0f, s.t_cmd_nm());
+}
+
 static void test_reset_and_param_guards() {
     PlantParams pp = ideal(0.0f);  // zero inertia is clamped
     pp.tau_ms = -5.0f;
@@ -190,6 +246,9 @@ int main(int, char **) {
     RUN_TEST(test_steady_state_torque_balance);
     RUN_TEST(test_extra_resistive_load);
     RUN_TEST(test_active_load_drives_shaft);
+    RUN_TEST(test_regen_limit_default_never_binds);
+    RUN_TEST(test_regen_limit_clamps_only_opposing_torque);
+    RUN_TEST(test_regen_limit_through_zero_speed);
     RUN_TEST(test_reset_and_param_guards);
     return UNITY_END();
 }

@@ -1,0 +1,1 @@
+#sil zombie=unknown pedal=100 sd=- left_out=pedal_map,UdcLimit,IdcLimit,TemperatureDerate

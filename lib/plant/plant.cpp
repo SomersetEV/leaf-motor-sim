@@ -12,6 +12,7 @@ void Plant::set_params(const PlantParams &p) {
     if (p_.tau_ms < 0.0f) p_.tau_ms = 0.0f;
     if (p_.tmax_nm < 0.0f) p_.tmax_nm = 0.0f;
     if (p_.pmax_kw < 0.0f) p_.pmax_kw = 0.0f;
+    if (p_.tregen_nm < 0.0f) p_.tregen_nm = 0.0f;
 }
 
 void Plant::reset() {
@@ -28,9 +29,15 @@ float Plant::torque_limit_nm(float w) const {
     return pmax_w / aw;
 }
 
+float Plant::request_limit_nm(float t_req, float w) const {
+    float lim = torque_limit_nm(w);
+    bool regen = fabsf(w) >= W_EPS && t_req * w < 0.0f;
+    return (regen && p_.tregen_nm < lim) ? p_.tregen_nm : lim;
+}
+
 void Plant::substep(float t_req, const TickLoads &loads, float dt) {
-    // Torque envelope
-    float lim = torque_limit_nm(w_);
+    // Torque envelope, and the regen limit for requests opposing rotation
+    float lim = request_limit_nm(t_req, w_);
     clipping_ = fabsf(t_req) > lim;
     t_cmd_ = t_req > lim ? lim : (t_req < -lim ? -lim : t_req);
 

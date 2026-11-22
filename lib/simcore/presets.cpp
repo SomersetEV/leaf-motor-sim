@@ -8,13 +8,45 @@
 namespace simcore {
 
 const char *const BUILTIN_PRESET_NAMES[BUILTIN_PRESET_COUNT] = {
-    "noload", "topper", "baler", "pto_step", "default"};
+    "noload", "topper", "baler", "pto_step", "default", "neutral", "road_a", "road_b", "road_c"};
 
 // noload: the tractor parked in neutral with the PTO out, fitted from the
 // 13 Nov 2026 R1/R2/R4 captures (docs/tractor/R1R2R4_2026-11-13.md).
 constexpr float NEUTRAL_J_KGM2 = 0.055f;
 constexpr float NEUTRAL_TC_NM = 4.8f;
 constexpr float NEUTRAL_B_NMS = 0.045f;
+
+// neutral: the same shaft with the inverter as it behaves in neutral (V9,
+// M5e): a 28 Nm cap, a 60 ms lag and no regen. Reproduces R4 on 14 Nov and the
+// govFlt 4 run on 22 Nov; at govFlt 2 (N1, 22 Nov) the tractor hunted about
+// half as wide as this model (docs/tractor/road_2026-11-22.md, section 6).
+constexpr float NEUTRAL_INV_TMAX_NM = 28.0f;
+constexpr float NEUTRAL_INV_TAU_MS = 60.0f;
+constexpr float NEUTRAL_INV_TREGEN_NM = 0.0f;
+
+// Road presets: the tractor in gear on a level road, from the 22 Nov 2026 road
+// runs (docs/tractor/road_2026-11-22.md). J from torque steps; the road load
+// (rolling plus driveline drag at the motor) as constant friction; the road
+// oscillation (2.4-2.6 Hz, the tractor moving on its tyres) as band-limited
+// noise on the reported speed, fitted with analyse_tractor.py roadnoise so the
+// governor's filter passes the tractor's figure within 17 % at shifts 4 and 2.
+// A is 5 high (15 mph at 1800 rpm), B 4 high (7 mph), C 4 low.
+struct RoadGear {
+    float j_kgm2, tc_nm, noise_rpm, noise_fc_hz, noise_bw_hz;
+};
+constexpr RoadGear ROAD_A = {3.5f, 37.0f, 11.6f, 2.5f, 1.25f};
+constexpr RoadGear ROAD_B = {0.85f, 25.0f, 37.4f, 2.6f, 0.75f};
+constexpr RoadGear ROAD_C = {0.56f, 22.0f, 33.9f, 2.4f, 0.75f};
+
+static void set_road(SimParams &p, const RoadGear &r) {
+    p.plant.j_kgm2 = r.j_kgm2;
+    p.plant.tc_nm = r.tc_nm;
+    p.plant.b_nms = 0.0f;
+    p.plant.c_nms2 = 0.0f;
+    p.noise_rpm = r.noise_rpm;
+    p.noise_fc_hz = r.noise_fc_hz;
+    p.noise_bw_hz = r.noise_bw_hz;
+}
 
 static void set_name(Preset &p, const char *name) {
     strncpy(p.name, name, sizeof(p.name) - 1);
@@ -60,6 +92,24 @@ bool builtin_preset(const char *name, const SimParams &base, Preset &out) {
         out.loads.step_dj_kgm2 = 0.30f;
     } else if (strcmp(name, "default") == 0) {
         out.id = 5;  // compiled defaults, no loads
+    } else if (strcmp(name, "neutral") == 0) {
+        out.id = 6;  // noload's shaft with the neutral inverter
+        out.params.plant.j_kgm2 = NEUTRAL_J_KGM2;
+        out.params.plant.tc_nm = NEUTRAL_TC_NM;
+        out.params.plant.b_nms = NEUTRAL_B_NMS;
+        out.params.plant.c_nms2 = 0.0f;
+        out.params.plant.tmax_nm = NEUTRAL_INV_TMAX_NM;
+        out.params.plant.tau_ms = NEUTRAL_INV_TAU_MS;
+        out.params.plant.tregen_nm = NEUTRAL_INV_TREGEN_NM;
+    } else if (strcmp(name, "road_a") == 0) {
+        out.id = 7;
+        set_road(out.params, ROAD_A);
+    } else if (strcmp(name, "road_b") == 0) {
+        out.id = 8;
+        set_road(out.params, ROAD_B);
+    } else if (strcmp(name, "road_c") == 0) {
+        out.id = 9;
+        set_road(out.params, ROAD_C);
     } else {
         return false;
     }

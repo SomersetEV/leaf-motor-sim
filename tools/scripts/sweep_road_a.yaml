@@ -1,0 +1,38 @@
+# Road, gear A (5 high, 15 mph at 1800 rpm): the governor at full pedal on
+# the road, against a hill, from the 22 Nov 2026 road runs
+# (docs/tractor/road_2026-11-22.md). Replaces the guesses in sweep_road.yaml
+# (J 2.5, rolling 20 Nm, 6 Hz noise) for gear A.
+#
+# Model (also the preset road_a): J 3.5 kg.m2 from torque steps; road load
+# 37 Nm at the motor as Tc, b 0; the 2.5 Hz road oscillation as band noise
+# on the reported speed (noise 11.6, noise_fc 2.5, noise_bw 1.25, from
+# analyse_tractor.py roadnoise). The model is in base sim as well as the load
+# preset, so the no-load phases are the level road too.
+#
+# Hill: D3 measured in gear C +60 Nm climbing and -31 Nm descending, over the
+# level road load. Scaled to gear A by the road speed per motor radian,
+# sqrt((J_A - 0.055) / (J_C - 0.055)) = 2.6: +155 and -80 Nm.
+#
+# Sets: today's Kp 11 at govFlt 4 and 2, Ki 1, and Kp 6 and 20 either side
+# (loopcalc: Kp 11 has 73 degrees of margin in gear A, so it can go much
+# stiffer). The last set turns the road noise off, to show how much of the
+# torque ripple is the road.
+#   python sweep.py scripts/sweep_road_a.yaml --port sil --out <folder>
+load:
+  preset: road_a
+  grad: [[0, 0], [10, 0], [18, 155], [33, 155], [43, -80], [58, -80], [66, 0], [80, 0]]
+settle_s: 8
+run_s: 80
+tail_s: 4
+base: {govKp: 11, govKi: 0, govKd: 0, govFlt: 4,
+       sim: {J: 3.5, Tc: 37, b: 0, c: 0, noise: 11.6, noise_fc: 2.5, noise_bw: 1.25}}
+sets:
+  - {}                                # the tractor today
+  - {govFlt: 2}
+  - {govKi: 1}
+  - {govKi: 1, govFlt: 2}
+  - {govKp: 6}
+  - {govKp: 6, govFlt: 2}
+  - {govKp: 20}
+  - {govKp: 20, govFlt: 2}
+  - {govFlt: 2, sim: {noise: 0}}      # no road oscillation

@@ -232,6 +232,42 @@ def test_speed_noise(exe, d):
               ok, f"sd {c.std():.2f}/{p.std():.2f}; " + "; ".join(rows))
 
 
+def test_regen_limit(exe, d):
+    """The Python mirror of the plant's regen limit (M5e) gives the same motor
+    torque as lib/plant, through two zero crossings, and with Tregen at its
+    default the limit never binds."""
+    import simmodel as sm
+    rows = {}
+    for tregen in (20.0, 1000.0):
+        out = d / f"regen_{tregen:g}.csv"
+        synth(exe, "regen", out, f"Tregen={tregen:g}")
+        r = pd.read_csv(out)
+        w_end = np.r_[r.w_start.to_numpy()[1:], r.w_start.to_numpy()[-1]]  # simmodel reads w[k-1]
+        py = sm.motor_torque_tick_avg(r.t_req.to_numpy(), w_end, sm.MotorParams(tregen_nm=tregen))
+        # lib/plant lifts the limit within the tick in which the shaft passes
+        # zero, simmodel at the next tick (it uses the speed at the start of
+        # each tick); the difference then dies away through the 30 ms lag.
+        # Leave out that tick, the one before it and the 20 after.
+        ws = r.w_start.to_numpy()
+        flip = np.flatnonzero(np.sign(ws[1:]) != np.sign(ws[:-1]))
+        near = np.zeros(len(ws), bool)
+        for k in flip:
+            near[max(k - 1, 0):k + 22] = True
+        rows[tregen] = (r, py, near)
+    r, py, near = rows[20.0]
+    diff = np.abs(py - r.t_motor_mean.to_numpy())
+    w = r.w_start.to_numpy()
+    opposing = float(np.max(-np.sign(w[np.abs(w) > 1]) * r.t_motor_mean.to_numpy()[np.abs(w) > 1]))
+    zero_x = int(np.sum(np.diff(np.sign(w[np.abs(w) > 0.01])) != 0))
+    check("regen limit: C++ and Python mirror agree away from zero crossings",
+          diff[~near].max() < 0.01 and diff.max() < 2.0 and zero_x >= 2 and opposing <= 20.0 + 1e-3,
+          f"max difference {diff[~near].max():.4f} Nm ({diff.max():.2f} next to a crossing), "
+          f"{zero_x} zero crossings, largest torque against rotation {opposing:.2f} Nm with Tregen 20")
+    r1, py1, _ = rows[1000.0]
+    check("regen limit at its default never binds", float(np.abs(r1.t_motor_mean.to_numpy()).max()) > 79.0,
+          f"largest torque {np.abs(r1.t_motor_mean.to_numpy()).max():.1f} Nm for 80 Nm requests")
+
+
 class FakeSim:
     """Stands in for the simulator console and the Zombie behind it, for
     sweep.py. Replies in order, like the real console, with 'load grad'
@@ -473,6 +509,7 @@ def main(argv=None) -> int:
         test_metrics()
         test_metrics_i8()
         test_speed_noise(exe, d)
+        test_regen_limit(exe, d)
         test_compare(baler)
         test_run_script()
         test_sweep(d)

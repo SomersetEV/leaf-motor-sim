@@ -1,0 +1,4 @@
+﻿window         torque        n  J kg.m2  Tc Nm b Nm.s/rad rms Nm    R2  friction at 1000 / 1800 / 2200 rpm
+neutral        reported   1082   0.0528   2.29     0.0357   0.68  0.98   6.0 /  9.0 / 10.5 Nm
+neutral        requested  1082   0.1009   2.01     0.0461   4.48  0.84   6.8 / 10.7 / 12.6 Nm
+written docs\tractor\results\2026-11-22\fit_neutral.json

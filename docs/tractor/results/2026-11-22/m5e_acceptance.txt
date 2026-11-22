@@ -1,0 +1,33 @@
+﻿M5e acceptance: R4 second try (14 Nov), neutral inverter in the plant (Tregen 0), Zombie regenmax as logged (-20)
+plant J 0.0545 Tc 3.6 b 0.053; inverter tau 60 ms, Tmax 28 Nm, Tregen 0 Nm, regenmax logged
+speed, harness minus tractor: RMS 283 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor     315.51   322.79     4.6       2455     1992   2264   272     0.62
+tractor     327.30   336.38     8.7       2892     1803   2426   623     0.73
+tractor     341.61   343.01     5.1       2664      nan    nan   nan      nan
+tractor     344.01   346.82     7.6       2505      nan    nan   nan      nan
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness     315.24   322.79     4.6       2432     1854   2379   526     0.74
+harness     327.28   336.38     8.7       2562     1798   2477   679     0.72
+harness     341.48   346.83     5.1       2560     1802   2476   674     0.72
+written docs\tractor\results\2026-11-22\m5e_r4_second_try.png
+
+22 Nov neutral, govFlt 4 (first N1 try), same model
+plant J 0.0545 Tc 3.6 b 0.053; inverter tau 60 ms, Tmax 28 Nm, Tregen 0 Nm, regenmax logged
+speed, harness minus tractor: RMS 194 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor    1171.07  1181.55     4.1       2641     1969   2309   339     0.66
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness    1171.00  1181.55     4.1       2546     1900   2320   420     0.76
+
+22 Nov N1, govFlt 2, same model
+plant J 0.0545 Tc 3.6 b 0.053; inverter tau 60 ms, Tmax 28 Nm, Tregen 0 Nm, regenmax logged
+speed, harness minus tractor: RMS 157 rpm
+tractor   approach  release pedal % first peak held min    max   p2p period s
+tractor    1248.85  1259.53     4.6       2327     2080   2226   146     0.29
+tractor    1264.99  1275.68     5.3       2474     2091   2235   144     0.27
+tractor    1280.69  1288.78     6.1       2512     2064   2264   200     0.31
+harness   approach  release pedal % first peak held min    max   p2p period s
+harness    1248.87  1259.53     4.6       2264     1998   2262   264     0.44
+harness    1265.07  1275.68     5.3       2319     1972   2300   328     0.43
+harness    1280.79  1288.78     6.1       2320     1968   2306   338     0.44

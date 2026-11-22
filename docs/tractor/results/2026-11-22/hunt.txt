@@ -1,0 +1,22 @@
+﻿ approach  release pedal % first peak held min    max   p2p period s  settings
+   298.46   305.68    11.6       2213     1978   2280   301     0.34  Kp 11 Ki 0 flt 4 regenmax 0
+   348.45   349.45     4.6       2230      nan    nan   nan      nan  Kp 11 Ki 0 flt 4 regenmax 0
+   562.72   571.72    29.9       2284     2028   2260   233     0.35  Kp 11 Ki 0 flt 4 regenmax -20
+   579.68   610.01    34.5       2272     2036   2253   217     0.38  Kp 11 Ki 0 flt 4 regenmax -20
+   647.99   678.51    15.3       2230     1958   2308   349     0.38  Kp 11 Ki 0 flt 4 regenmax -20
+   721.01   727.08    20.7       2283     2019   2251   232     0.31  Kp 11 Ki 0 flt 4 regenmax -20
+   733.15   739.87    30.7       2357     2076   2236   160     0.34  Kp 11 Ki 0 flt 4 regenmax -20
+   744.15   748.51    33.1       2335     2082   2239   157     0.32  Kp 11 Ki 0 flt 4 regenmax -20
+   844.03   855.28    42.8       2170     2099   2176    77     0.62  Kp 11 Ki 0 flt 4 regenmax -20
+   961.58   973.52    24.3       2212     2040   2238   198     0.33  Kp 11 Ki 0 flt 4 regenmax -20
+  1007.29  1023.82    18.7       2330     2078   2295   216     0.44  Kp 11 Ki 0 flt 4 regenmax -20
+  1032.22  1049.98    22.7       2234     1953   2151   199     0.37  Kp 11 Ki 0 flt 4 regenmax -20
+  1059.84  1077.63     6.1       2399     2043   2348   305     0.42  Kp 11 Ki 0 flt 4 regenmax -20
+  1085.51  1109.25    34.7       2178     1968   2187   219     0.40  Kp 11 Ki 0 flt 4 regenmax -20
+  1171.07  1181.55     4.1       2641     1969   2309   339     0.66  Kp 11 Ki 0 flt 4 regenmax -20
+  1248.85  1259.53     4.6       2327     2080   2226   146     0.29  Kp 11 Ki 0 flt 2 regenmax -20
+  1264.99  1275.68     5.3       2474     2091   2235   144     0.27  Kp 11 Ki 0 flt 2 regenmax -20
+  1280.69  1288.78     6.1       2512     2064   2264   200     0.31  Kp 11 Ki 0 flt 2 regenmax -20
+  1406.20  1411.87     7.5       2178     1773   1996   223     0.38  Kp 11 Ki 0 flt 4 regenmax -20
+  1428.14  1428.65     4.9       2260      nan    nan   nan      nan  Kp 11 Ki 0 flt 4 regenmax -20
+  1460.11  1479.01    17.9       2209     2094   2230   135     0.36  Kp 11 Ki 0 flt 4 regenmax -20

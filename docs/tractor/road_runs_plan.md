@@ -1,5 +1,7 @@
 # Road runs D1–D3: plan, 14 Nov 2026
 
+**Run on 22 Nov 2026; results in `road_2026-11-22.md`.** Measured J per gear: A 3.4–3.7, B 0.8–0.9, C 0.54–0.58 kg·m² (about 2.8 t of tractor). No gear hunted, the held speeds follow the P-only droop line, the inverter delivered the full request in every gear, and D3 was done in gear C, not A.
+
 For now Ben can only run the tractor on the road. He can run implements empty when he has them. These road runs keep M7 moving until then. Field sheet: `M7_road_D1_D3_field_sheet.pdf` (`make_road_sheet.py`). PTO ratio: 1800 motor rpm is 540 rpm at the PTO.
 
 ## Why road runs are worth doing
