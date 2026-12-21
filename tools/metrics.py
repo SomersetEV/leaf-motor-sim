@@ -195,6 +195,14 @@ def phase_margin_deg(decay):
 # checked separately, not folded in here.
 COST_WEIGHTS = {"load_mae_rpm": 1.0, "stroke_p2p_rpm": 0.25, "load_treq_rms_nm": 0.5}
 
+# Weights for the road scenarios of the gain search (M5d, plan section 16).
+# On the road the measured speed carries the road oscillation, so ripple is
+# the model's own shaft speed (what the governor adds), and effort is the
+# tick-to-tick torque jitter, since the torque RMS there is mostly the hill.
+# 1 rpm of mean error counts as 1 rpm of shaft ripple, and 1 Nm RMS of jitter
+# as 10 rpm. A starting point, to be set with Ben.
+ROAD_COST_WEIGHTS = {"load_mae_rpm": 1.0, "model_stroke_p2p_rpm": 1.0, "treq_tick_rms_nm": 10.0}
+
 
 def cost(m: dict, weights: dict | None = None) -> float:
     """One number to rank runs by, lower is better, shared by sweep.py, the
@@ -205,7 +213,8 @@ def cost(m: dict, weights: dict | None = None) -> float:
     total = 0.0
     for k, wk in w.items():
         v = m.get(k, float("nan"))
-        if k == "stroke_p2p_rpm" and not np.isfinite(m.get("stroke_period_s", float("nan"))):
+        if k in ("stroke_p2p_rpm", "model_stroke_p2p_rpm") \
+                and not np.isfinite(m.get("stroke_period_s", float("nan"))):
             v = 0.0
         if v is None or not np.isfinite(v):
             return float("nan")

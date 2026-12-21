@@ -295,9 +295,9 @@ Every default below is a placeholder until the identification runs in section 9 
 | `b` | Viscous coefficient | 0.02 Nm·s/rad | Coast-down |
 | `c` | Quadratic coefficient | 0 | Coast-down |
 | `tau` | Motor torque lag | 30 ms | Requested against reported torque in logs: 20–60 ms in gear (7 Nov). In neutral the inverter behaves differently; see M5e, section 16 |
-| `Tmax` | Motor torque limit | 280 Nm | **VERIFY** motor type on the tractor |
+| `Tmax` | Motor torque limit | 280 Nm | Settled by Ben (V2, 21 Dec 2026) |
 | `Tregen` | Regen torque limit, separate from `Tmax`: caps torque that opposes rotation, before the lag; at standstill every request counts as motoring | 1000 Nm, which never binds (built 22 Nov 2026, M5e) | Neutral tractor, 14 Nov logs: about 0 Nm for small regen requests (`neutral` preset: 0). In gear, full regen (22 Nov) |
-| `Pmax` | Motor power limit | 80 kW | **VERIFY** motor type on the tractor |
+| `Pmax` | Motor power limit | 80 kW | Settled by Ben (V2, 21 Dec 2026) |
 | `kT` | Torque per request bit | 0.25 Nm | Settled from tractor logs (V1) |
 | `udc` | Reported bus voltage | 360 V | Tractor pack nominal voltage |
 | `noise` | Speed noise, standard deviation | 0 rpm | Tractor logs, `tools/fit_noise.py`: 11 rpm |
@@ -639,14 +639,14 @@ The Zombie's SDO server is node 3 on CAN1 (`sdo.SetNodeId(3)` in `stm32_vcu.cpp`
 
 ## 12. Open items and risks
 
-Nine assumptions needed checking and three risks need watching. None blocks M1 to M6. V1, V3, V4 and V6 are settled.
+Nine assumptions needed checking and three risks need watching. None blocks M1 to M6. V1 to V4 and V6 are settled, and V8 is decided.
 
 ### To verify
 
 | # | Assumption | Why it matters | How to settle it |
 | --- | --- | --- | --- |
 | V1 | Torque request scale `kT` is 0.25 Nm per bit. | Sets where the motor envelope clips, which changes effective governor gain. | **Settled 8 Nov 2026.** In two tractor logs (telematics `session_0011` and `0012`, 7 Nov), reported torque is 0.249–0.250 Nm per request bit. With `kT` 0.25, mechanical power is 84–86 % of the shunt's DC power when motoring, and DC power 78–82 % of mechanical on regen. |
-| V2 | Tractor motor limits are 280 Nm and 80 kW. | Same as V1. | Ben confirms which Leaf motor and inverter generation is fitted. |
+| V2 | Tractor motor limits are 280 Nm and 80 kW. | Same as V1. | **Settled 21 Dec 2026.** Ben confirms 280 Nm and 80 kW. |
 | V3 | Reported torque in `0x1DA` is 11-bit signed at 0.5 Nm in bytes 2 and 3. | Needed to fit torque lag and to separate inertia from `kT`. | **Settled 8 Nov 2026.** In the same logs it tracks the request with r = 0.998, best aligned at 20–30 ms lag, consistent with `tau` 30 ms. The simulator now reports it (`SIM_REPORT_TORQUE`, default on). |
 | V4 | T-CAN485 CAN pins are TX 26 and RX 27. | Published pinouts disagree between board revisions. | **Settled by Ben.** His working telematics firmware uses TX 27 and RX 26, the other way round from LilyGO's example, and `include/pins.h` follows it. |
 | V5 | Governor speed filter is meant to be shift 4. | The source comment says about 30 ms, the code gives about 160 ms. | Ben decides after bench runs with `govFlt` at 4, 3 and 2. First tractor data, 22 Nov 2026 (`docs/tractor/road_2026-11-22.md`, sections 5 and 6): in neutral at Kp 11, shift 2 (N1) hunts at 2064–2264 rpm, 0.27–0.31 s, against 1969–2309 rpm, 0.66 s at shift 4. In gear it is untested: `loopcalc.py` gives more margin at shift 2, but the filter would pass about 2.4 times as much of a 2.5–3.3 Hz road oscillation into the torque request. |
@@ -949,6 +949,18 @@ When: after the road runs. If a light gear in D2 shows the same cap, the limit d
 | Method | Coarse grid, then refinement with `scipy` |
 
 The output is a ranked table and a sweep YAML holding the top three, for confirmation on the bench. If the bench ranks them differently, report the difference and treat it as a model fault to find.
+
+**Built 21 Dec 2026, awaiting bench** (`docs/bench/M5d_gain_search.md`; results in `docs/bench/results/2026-12-21_m5d_search/`). The tractor was off the road, so the scenarios are the measured ones. The baler and the PTO step are still placeholders, so they are reported but not ranked on.
+
+- **Limits** on a noise-free 100 Nm load-off step (about a PTO disengage) in gears A, B and C, at nominal, light (J × 0.7, `tau` 45 ms, +20 ms) and heavy (J × 1.4, 20 ms, 0). The limits are ring decay 0.25, overshoot 200 rpm (a placeholder until Ben sets it) and settled no-load ripple 20 rpm.
+- **Cost** on the three road sweeps at nominal: mean error + shaft ripple + 10 × torque jitter (`metrics.ROAD_COST_WEIGHTS`).
+- **Method:** a 780-point grid, Nelder-Mead from the best point at each of three `govFlt` values, then the top three checked over the 27-corner box.
+- **Findings:**
+  - Gear C at the light corner sets every limit.
+  - Today's Kp 11 at shift 4 fails, even at nominal by a hair (decay 0.25).
+  - The best feasible setting is Kp 10 at shift 1, at a road cost of 519 against today's 383, because the faster filter passes the road oscillation. A milder box gives Kp 9 at shift 3, and limits at nominal only give Kp 10 at shift 4.
+  - `govKi` above 0 always relay-hunts after the step (G5), and `govKd` never helps.
+  - The box, the overshoot limit and the cost weights decide the answer and are Ben's to set. The bench check of the ranking is still to run.
 
 ### Governor changes to evaluate in the harness only
 

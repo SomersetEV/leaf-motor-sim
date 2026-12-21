@@ -26,4 +26,11 @@ cd tools
 | `2026-11-03_sweep_kd_baler` | `govKd` 0–4 at shift 2 | `M5a_sdo_sweeps.md` |
 | `2026-11-03_sweep_noise_baler` | White speed noise 0, 5 and 15 rpm at shifts 4 and 2 | `M5a_sdo_sweeps.md`, plan V5. The no-load torque jitter figures are `noload_treq_tick_rms_nm` in the re-scored table. |
 
+Gain search results (`tools/tune_search.py`, harness only, no bench yet) have their own files: `spec.yaml`, `grid.csv`, `refine.csv`, `final.csv`, `summary.md`, the bench YAMLs `bench_<scenario>.yaml` and `zombie.txt`. `cases.csv`, every case, is kept out of git.
+
+| Folder | Search | Quoted in |
+| --- | --- | --- |
+| `2026-12-21_m5d_search` | `search_m5d.yaml`: 780 candidates, the plan's robustness box | `M5d_gain_search.md`, plan section 16 |
+| `2026-12-21_m5d_search_mild` | `search_m5d_mild.yaml`: P only, a milder light corner | `M5d_gain_search.md` |
+
 The first road sweeps (`sweep_road.yaml`, from 8 Nov) are not here. Their results are not valid (see `CLAUDE.md`), and the sweep has changed since.

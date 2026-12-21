@@ -9,3 +9,7 @@ logs/
 
 # Software-in-the-loop harness, built by tools/silport.py
 tools/sil/build/
+
+# Gain search (tools/tune_search.py): every harness case, about 5 MB; rerun the
+# spec to get it back. The summary, grid and final tables are kept.
+docs/bench/results/*/cases.csv

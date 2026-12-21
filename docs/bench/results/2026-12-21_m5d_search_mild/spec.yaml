@@ -1,0 +1,121 @@
+# M5d sensitivity: search_m5d.yaml with a milder light corner (J x 0.85, tau
+# 45 ms, +10 ms delay: the bench's four-tick phase) and only P-only candidates,
+# which were the only ones to win in the full search. Shows what the plan's
+# robustness box (J x 0.7, +20 ms) costs.
+#
+#   python tune_search.py scripts/search_m5d_mild.yaml --out <folder>
+#
+revlim: 2200
+reference: {govKp: 11, govKi: 0, govKd: 0, govFlt: 4, govImax: 100}   # the tractor today
+imax_when_ki0: 100
+
+grid:
+  govKp: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20]
+  govKi: [0]
+  govKd: [0]
+  govFlt: [1, 2, 3, 4]
+  govImax: [60, 100]          # only with govKi above 0
+
+# Robustness (plan section 16): J as a multiple of the scenario's J, torque lag
+# tau in ms, extra speed report delay rptdelay in ms. light is the corner with
+# least stability margin, heavy the most sluggish.
+corners:
+  nominal: {}
+  light: {J: 0.85, tau: 45, rptdelay: 10}
+  heavy: {J: 1.4, tau: 20, rptdelay: 0}
+# The final check runs the top candidates over every combination of these.
+final_box: {J: [0.85, 1.0, 1.4], tau: [20, 30, 45], rptdelay: [0, 10]}
+
+# Hard limits, on the noise-free step scenarios at every corner.
+limits:
+  ring_decay: 0.25            # plan section 16: the ring keeps under 0.25 of each cycle
+  tail_over_rpm: 200          # ASK Ben: the overshoot limit. Placeholder: 200 rpm over revlim
+  noload_p2p_rpm: 20          # settled hunting at revlim with only the road load, before the step
+
+refine:
+  top: 3                      # Nelder-Mead starts: the best feasible point per govFlt
+  max_evals: 40
+  steps: {govKp: 0.25, govKi: 0.125, govKd: 0.125}
+
+scenarios:
+  # Limit scenarios: the gear's road load and J, no road oscillation, a 100 Nm
+  # load for 6 s (about a PTO load), then off: a 100 Nm load-off step, as a PTO
+  # disengage. Ring, overshoot and no-load hunting are scored on the model's
+  # own speed. Runnable on the bench with a clamped pedal.
+  step_a:
+    role: limit
+    J: 3.5
+    corners: [nominal, light, heavy]
+    load: {preset: road_a, grad: [[0, 100], [6, 100]]}
+    settle_s: 8
+    run_s: 6
+    tail_s: 5
+    sim: {Tc: 37, b: 0, c: 0, noise: 0}
+  step_b:
+    role: limit
+    J: 0.85
+    corners: [nominal, light, heavy]
+    load: {preset: road_b, grad: [[0, 100], [6, 100]]}
+    settle_s: 8
+    run_s: 6
+    tail_s: 5
+    sim: {Tc: 25, b: 0, c: 0, noise: 0}
+  step_c:
+    role: limit
+    J: 0.56
+    corners: [nominal, light, heavy]
+    load: {preset: road_c, grad: [[0, 100], [6, 100]]}
+    settle_s: 8
+    run_s: 6
+    tail_s: 5
+    sim: {Tc: 22, b: 0, c: 0, noise: 0}
+
+  # Cost scenarios: the road sweeps of 22 Nov (tools/scripts/sweep_road_*.yaml),
+  # full pedal, level road then the D3 hill scaled to the gear, with the road
+  # oscillation. Cost = mean error + shaft ripple + 10 x tick-to-tick torque
+  # jitter (metrics.ROAD_COST_WEIGHTS).
+  road_a:
+    role: cost
+    J: 3.5
+    cost_weights: road
+    load: {preset: road_a, grad: [[0, 0], [10, 0], [18, 155], [33, 155], [43, -80], [58, -80], [66, 0], [80, 0]]}
+    settle_s: 8
+    run_s: 80
+    tail_s: 4
+    sim: {J: 3.5, Tc: 37, b: 0, c: 0, noise: 11.6, noise_fc: 2.5, noise_bw: 1.25}
+  road_b:
+    role: cost
+    J: 0.85
+    cost_weights: road
+    load: {preset: road_b, grad: [[0, 0], [10, 0], [18, 75], [33, 75], [43, -40], [58, -40], [66, 0], [80, 0]]}
+    settle_s: 8
+    run_s: 80
+    tail_s: 4
+    sim: {J: 0.85, Tc: 25, b: 0, c: 0, noise: 37.4, noise_fc: 2.6, noise_bw: 0.75}
+  road_c:
+    role: cost
+    J: 0.56
+    cost_weights: road
+    load: {preset: road_c, grad: [[0, 0], [10, 0], [18, 60], [33, 60], [43, -31], [58, -31], [66, 0], [80, 0]]}
+    settle_s: 8
+    run_s: 80
+    tail_s: 4
+    sim: {J: 0.56, Tc: 22, b: 0, c: 0, noise: 33.9, noise_fc: 2.4, noise_bw: 0.75}
+
+  # Report only, for the final candidates: not used to rank.
+  baler:                      # placeholder preset (J 0.9, 150 Nm pulses at 0.7 s), tractor noise fit (I6)
+    role: report
+    load: {preset: baler}
+    settle_s: 8
+    run_s: 30
+    tail_s: 4
+    sim: {J: 0.9, noise: 11, noise_fc: 6, noise_bw: 4}
+    report: [cost, stroke_p2p_rpm, model_stroke_p2p_rpm, droop_rpm]
+  neutral:                    # the neutral shaft with the neutral inverter (M5e), full pedal: it hunts
+    role: report
+    load: {preset: neutral}
+    settle_s: 8
+    run_s: 12
+    tail_s: 0
+    sim: {J: 0.055, Tc: 4.8, b: 0.045, c: 0, Tmax: 28, tau: 60, Tregen: 0}
+    report: [load_min_rpm, load_max_rpm, stroke_period_s]

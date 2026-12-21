@@ -20,6 +20,7 @@ python selftest.py          # needs g++ on PATH; checks every tool against synth
 | `silport.py` | The Stm32-vcu tree (`--zombie`, `ZOMBIE_DIR` or `../Stm32-vcu`) | Builds the software-in-the-loop harness (`sil/`: the Zombie's own governor code against the simulator's own tick) and runs it as a console port in simulated time, so `sweep.py` and `run_script.py` take `--port sil`. `--golden` runs the Zombie's governor golden test through it (plan M5c) |
 | `sil_check.py` | Result folders from `../docs/bench/results/` | Re-runs each sweep through the harness at the bench's pedal and loop delay, and judges stroke ripple and ring period against the bench. `--loopcalc` checks `loopcalc.py` against the harness |
 | `sil_replay.py` | A no-load bench log with GovLog frames | Replays its pedal and Zombie settings through the harness from rest and compares the rings, as for the M4 pedal tests |
+| `tune_search.py` | A search spec (`scripts/search_m5d.yaml`) | M5d: searches the governor gains over the harness (grid, then Nelder-Mead) against hard limits at robustness corners and a cost on the road scenarios, then checks the top three over the whole box. Writes ranked tables, `summary.md` and a bench sweep YAML per scenario. `--rank` scores the bench runs of those YAMLs. Results in `../docs/bench/results/*_m5d_search*` |
 | `loopcalc.py` | `govKp`, `govKi`, `govKd`, `govFlt`, J, `tau`, extra delay | Crossover, phase and gain margins, and the ring period and keep per cycle of the linear loop (exact discrete-time model, plan section 16). Comma lists make a table. Not for PI loops at `revlim`, where the governor acts as a relay |
 
 ## Typical flow
@@ -35,7 +36,7 @@ python compare_runs.py r4_tractor.csv r4_bench.csv --plot r4.png --csv r4.csv
 ## What the fit can and cannot tell you
 
 - From speed and torque request alone, only J / kT is identifiable. That ratio sets loop behaviour, so the bench stays valid. Reported torque (`0x1DA`) and shunt DC power in tractor logs have since confirmed kT = 0.25 Nm per bit (plan V1 and V3, 8 Nov 2026), so absolute values hold with the default `--kt`.
-- The motor model uses `--kt`, `--tau`, `--tmax` and `--pmax`. `--kt` is confirmed, and `--tau` 30 ms agrees with the 20–30 ms lag seen between request and reported torque. `--tmax` and `--pmax` are still placeholders (plan V2).
+- The motor model uses `--kt`, `--tau`, `--tmax` and `--pmax`. `--kt` is confirmed, and `--tau` 30 ms agrees with the 20–30 ms lag seen between request and reported torque. `--tmax` 280 Nm and `--pmax` 80 kW are confirmed by Ben (plan V2, 21 Dec 2026).
 - The torque-to-speed alignment depends on log timing, so `extract_params.py` tries delays of −2 to +2 ticks and keeps the best fit. The choice is recorded in `params.json`, and `make_profile.py` reuses it.
 - A profile is the load at the speed the tractor actually ran. When testing gains that move speed far from it, use `profile exp`.
 
@@ -49,7 +50,8 @@ python compare_runs.py r4_tractor.csv r4_bench.csv --plot r4.png --csv r4.csv
 - the Python mirror of the speed noise (`simmodel.speed_noise`) against the firmware's own `lib/sensor`;
 - `sweep.py` against a fake console: replies matched to their commands with canlog lines and late replies mixed in, the integral cleared, gains restored after an error, and repeats summarised;
 - `loopcalc.py` against the M4 bench rings and the 3 Nov `govKp` sweep's stability limit;
-- the harness (when the Stm32-vcu tree is there): the Zombie's golden test through it, a 3 Nov bench run reproduced to within 1 %, its loop delay, and `loopcalc.py` against it.
+- the harness (when the Stm32-vcu tree is there): the Zombie's golden test through it, a 3 Nov bench run reproduced to within 1 %, its loop delay, and `loopcalc.py` against it;
+- `tune_search.py`: the grid, the corners, judging and ranking against the limits, and the bench YAML; with the harness, its fast mode against the polled run, and a case repeated exactly.
 
 ## Telematics logs
 

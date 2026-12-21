@@ -1,0 +1,25 @@
+# M5d bench confirmation: scenario step_a (limit), from tune_search.py.
+# Sets, in the search's order:
+#   #1: Kp 9 Ki 0 Kd 0 flt 3
+#   #2: Kp 7 Ki 0 Kd 0 flt 4
+#   #3: Kp 10.75 Ki 0 Kd 0 flt 2
+#   tractor today: Kp 11 Ki 0 Kd 0 flt 4
+#   python sweep.py <this file> --port COM3 --out <folder>
+load: {preset: road_a, grad: [[0, 100], [6, 100]]}
+settle_s: 8
+run_s: 6
+tail_s: 5
+base: {revlim: 2200}
+sets:
+  - {govKp: 9, govKi: 0, govKd: 0, govFlt: 3, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 3.5}}   # #1, corner nominal
+  - {govKp: 9, govKi: 0, govKd: 0, govFlt: 3, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 2.975, tau: 45, rptdelay: 10}}   # #1, corner light
+  - {govKp: 9, govKi: 0, govKd: 0, govFlt: 3, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 4.9, tau: 20, rptdelay: 0}}   # #1, corner heavy
+  - {govKp: 7, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 3.5}}   # #2, corner nominal
+  - {govKp: 7, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 2.975, tau: 45, rptdelay: 10}}   # #2, corner light
+  - {govKp: 7, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 4.9, tau: 20, rptdelay: 0}}   # #2, corner heavy
+  - {govKp: 10.75, govKi: 0, govKd: 0, govFlt: 2, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 3.5}}   # #3, corner nominal
+  - {govKp: 10.75, govKi: 0, govKd: 0, govFlt: 2, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 2.975, tau: 45, rptdelay: 10}}   # #3, corner light
+  - {govKp: 10.75, govKi: 0, govKd: 0, govFlt: 2, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 4.9, tau: 20, rptdelay: 0}}   # #3, corner heavy
+  - {govKp: 11, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 3.5}}   # tractor today, corner nominal
+  - {govKp: 11, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 2.975, tau: 45, rptdelay: 10}}   # tractor today, corner light
+  - {govKp: 11, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {Tc: 37, b: 0, c: 0, noise: 0, J: 4.9, tau: 20, rptdelay: 0}}   # tractor today, corner heavy

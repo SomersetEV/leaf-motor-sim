@@ -1,0 +1,17 @@
+# M5d bench confirmation: scenario road_a (cost), from tune_search.py.
+# Sets, in the search's order:
+#   #1: Kp 9 Ki 0 Kd 0 flt 3
+#   #2: Kp 7 Ki 0 Kd 0 flt 4
+#   #3: Kp 10.75 Ki 0 Kd 0 flt 2
+#   tractor today: Kp 11 Ki 0 Kd 0 flt 4
+#   python sweep.py <this file> --port COM3 --out <folder>
+load: {preset: road_a, grad: [[0, 0], [10, 0], [18, 155], [33, 155], [43, -80], [58, -80], [66, 0], [80, 0]]}
+settle_s: 8
+run_s: 80
+tail_s: 4
+base: {revlim: 2200}
+sets:
+  - {govKp: 9, govKi: 0, govKd: 0, govFlt: 3, govImax: 100, sim: {J: 3.5, Tc: 37, b: 0, c: 0, noise: 11.6, noise_fc: 2.5, noise_bw: 1.25}}   # #1
+  - {govKp: 7, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {J: 3.5, Tc: 37, b: 0, c: 0, noise: 11.6, noise_fc: 2.5, noise_bw: 1.25}}   # #2
+  - {govKp: 10.75, govKi: 0, govKd: 0, govFlt: 2, govImax: 100, sim: {J: 3.5, Tc: 37, b: 0, c: 0, noise: 11.6, noise_fc: 2.5, noise_bw: 1.25}}   # #3
+  - {govKp: 11, govKi: 0, govKd: 0, govFlt: 4, govImax: 100, sim: {J: 3.5, Tc: 37, b: 0, c: 0, noise: 11.6, noise_fc: 2.5, noise_bw: 1.25}}   # tractor today

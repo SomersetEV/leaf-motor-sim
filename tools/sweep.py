@@ -116,6 +116,16 @@ class Console:
         return line
 
     def pump(self, seconds: float):
+        if getattr(self.port, "fast", False):
+            # The harness in fast mode (tune_search.py): advance simulated time
+            # in one step and take the lines it printed, in order. Commands
+            # then land on whole-tick boundaries rather than wherever the 1 ms
+            # polling put them, so results match the polled run closely but
+            # not bit for bit.
+            self.port.sleep(seconds)
+            while self.port.q:
+                self._line(self.port.q.popleft())
+            return
         end = self.clock() + seconds
         while self.clock() < end:
             raw = self.port.readline()
@@ -237,6 +247,7 @@ LOAD_START_EVENTS = (3, 5)   # 0x4B2 ProfileStart, Preset
 EV_MARKER = 1                # 0x4B2 marker: the set's number, at its start and at load removal
 LOAD_SKIP_S = 5.0            # load-phase metrics start this long after the load is applied
 NOLOAD_TAIL_S = 3.0          # no-load stability is judged over the last few seconds
+NOLOAD_GUARD_S = 0.05        # ... ending this long before the load is applied
 INT_CLEAR_S = 0.5            # govImax held at 0 this long to clear the integral
 TAIL_S = 4.0                 # default time after the load comes off, for the ring metrics
 
@@ -265,7 +276,9 @@ def score(bus_log: Path, revlim: float) -> dict:
     marks = ev["t"][(ev["Event"] == EV_MARKER) & (ev["t"] > t_load)].to_numpy() if ev is not None else []
     t_off = float(marks[0]) if len(marks) else float("inf")
 
-    nl = (t >= t_load - NOLOAD_TAIL_S) & (t < t_load) & np.isfinite(v)
+    # The guard keeps out the grid sample just before the load event, which
+    # loglib's interpolation already pulls toward the first loaded speed
+    nl = (t >= t_load - NOLOAD_TAIL_S) & (t < t_load - NOLOAD_GUARD_S) & np.isfinite(v)
     nl_all = (t < t_load) & np.isfinite(v)
     ld = (t >= t_load + LOAD_SKIP_S) & (t < t_off) & np.isfinite(v)
     m = {"revlim_rpm": revlim}
@@ -310,6 +323,8 @@ def score(bus_log: Path, revlim: float) -> dict:
         m["ring_decay"] = decay
         m["ring_pm_deg"] = mt.phase_margin_deg(decay)
         m["ring_peaks"] = n
+        tail = t > t_off
+        m["tail_over_rpm"] = float(np.nanmax(ring[tail]) - revlim)  # highest after the load came off
     m["peak_integral_pct"] = mt.peak_abs(g[loglib.GOV_INT]) if log.has(loglib.GOV_INT) else float("nan")
     m["pedal_pct"] = float(np.nanmean(g[POT_USER].to_numpy(dtype=float)[ld])) if log.has(POT_USER) else float("nan")
     m["binding_frac"] = (float(np.nanmean(g[loglib.GOV_BINDING].to_numpy(dtype=float)[ld] > 0.5))

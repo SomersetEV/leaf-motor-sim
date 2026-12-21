@@ -90,7 +90,7 @@ constexpr float TC_DEFAULT_NM    = 5.0f;   // coast-down
 constexpr float B_DEFAULT_NMS    = 0.02f;  // coast-down, Nm·s/rad
 constexpr float C_DEFAULT_NMS2   = 0.0f;   // coast-down, Nm·s²/rad²
 constexpr float TAU_DEFAULT_MS   = 30.0f;  // request against reported torque in logs
-// VERIFY (plan section 12, V2): motor type on the tractor.
+// Plan section 12, V2: settled by Ben, 21 Dec 2026 (280 Nm, 80 kW).
 constexpr float TMAX_DEFAULT_NM  = 280.0f;
 constexpr float PMAX_DEFAULT_KW  = 80.0f;
 

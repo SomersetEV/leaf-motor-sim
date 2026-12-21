@@ -21,8 +21,8 @@ DT = 0.01
 class MotorParams:
     kT: float = 0.25        # Nm per 0x1D4 bit (plan V1, settled)
     tau_ms: float = 30.0    # torque lag
-    tmax_nm: float = 280.0  # plan V2, VERIFY
-    pmax_kw: float = 80.0   # plan V2, VERIFY
+    tmax_nm: float = 280.0  # plan V2, settled 21 Dec 2026
+    pmax_kw: float = 80.0   # plan V2, settled 21 Dec 2026
     tregen_nm: float = 1000.0  # regen limit (M5e); 1000 = none, as plant::TREGEN_NONE_NM
 
 

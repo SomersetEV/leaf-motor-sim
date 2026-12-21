@@ -140,6 +140,7 @@ class SilPort:
         self.proc = subprocess.Popen([str(exe), *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.t = 0.0
         self.ticks = 0
+        self.fast = False  # sweep.Console.pump advances in one step when set (tune_search.py)
         self.q: deque[bytes] = deque()
         self.banner = b"\n".join(self._collect()).decode()
         # On the bench the motor is already turning at revlim when a script

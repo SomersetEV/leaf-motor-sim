@@ -20,6 +20,10 @@ libraries, generates logs with known parameters, and checks:
  10. the software-in-the-loop harness (M5c): the Zombie's golden test
      through it, a 3 Nov bench run reproduced, and loopcalc against it.
      Needs the Stm32-vcu tree (ZOMBIE_DIR or ../Stm32-vcu); skipped without
+     it, as are the harness parts of 11
+ 11. tune_search.py (M5d): the grid, the corners, judging against the limits,
+     the ranking and the bench YAML; with the harness, its fast mode against
+     the polled run, and a case repeated in a fresh process
 
     python selftest.py [--keep DIR]
 """
@@ -495,6 +499,90 @@ def test_sil(d: Path):
           f"ring {period:.3f} s against {want:.3f} s, response RMS difference {shape:.1%}")
 
 
+def test_tune_search():
+    """The gain search's own logic (M5d), with made-up case results."""
+    import sweep
+    import tune_search as ts
+    spec = ts.load_spec((TOOLS / "scripts" / "search_m5d.yaml").read_text())
+    spec["grid"] = {"govKp": [6, 11], "govKi": [0, 1], "govKd": [0], "govFlt": [4], "govImax": [60, 100]}
+    c = ts.candidates(spec)
+    check("tune_search: govImax tried only with govKi above 0",
+          len(c) == 6 and all(x["govImax"] == 100 for x in c if x["govKi"] == 0), f"{len(c)} candidates")
+    sc = spec["scenarios"]["step_c"]
+    light = ts.case_sim(sc, spec["corners"]["light"])
+    nominal = ts.case_sim(sc, spec["corners"]["nominal"])
+    check("tune_search: corners scale J and set tau and rptdelay; nominal keeps the scenario's J",
+          abs(light["J"] - 0.392) < 1e-9 and light["tau"] == 45 and light["rptdelay"] == 20
+          and nominal["J"] == 0.56 and "tau" not in nominal, f"light {light}")
+
+    class FakeRun:  # cases from a formula: decay grows with Kp, cost falls with it
+        def get(self, g, s, corner):
+            j = {"light": 0.7, "heavy": 1.4}.get(corner, 1.0)
+            kp = g["govKp"]
+            return {"ring_decay": 0.025 * kp / j, "ring_peaks": 3, "tail_over_rpm": 10 * kp / j,
+                    "noload_p2p_rpm": 40.0 if g["govKi"] > 0 else 0.5,
+                    "load_mae_rpm": 300.0 / kp, "model_stroke_p2p_rpm": 2.0 * kp, "stroke_period_s": 0.4,
+                    "treq_tick_rms_nm": 0.1 * kp}
+
+    rows = ts.rank([ts.judge(spec, FakeRun(), g) for g in c])
+    best = rows[0]
+    check("tune_search: limits judged at every corner, feasible ranked first by cost",
+          best["govKp"] == 6 and best["govKi"] == 0 and best["feasible"]
+          and not any(r["feasible"] for r in rows if r["govKp"] == 11 or r["govKi"] > 0)
+          and "light" in rows[1]["fails"],
+          f"best {ts.label(best)}, decay {best['worst_ring_decay']:.3f} at {best['worst_ring_decay_at']}")
+    no_ring = ts.limit_values({"ring_decay": float("nan"), "ring_peaks": 0, "tail_over_rpm": 0,
+                               "noload_p2p_rpm": 0})
+    check("tune_search: a step with no ring passes, a missing value fails",
+          ts.excess(spec["limits"], no_ring) == 0
+          and ts.excess(spec["limits"], {**no_ring, "tail_over_rpm": float("nan")}) == 1.0)
+    near = [dict(c[0], govKp=k, govFlt=f) for k, f in ((10, 1), (9.75, 1), (8, 2), (7, 1), (6, 3))]
+    picked = [(g["govKp"], g["govFlt"]) for g in ts.pick_distinct(near, 3)]
+    check("tune_search: bench candidates differ in structure or by 25 % in govKp",
+          picked == [(10, 1), (8, 2), (7, 1)], f"{picked}")
+    y = ts.bench_yaml(spec, "road_c", [("#1", c[0]), ("tractor today", c[3])])
+    sw = sweep.load_sweep(y)
+    check("tune_search: the bench YAML is a valid sweep with each set's gains and model",
+          len(sw["sets"]) == 2 and sw["sets"][0]["govKp"] == 6 and sw["sets"][1]["govKp"] == 11
+          and sw["sets"][0]["sim"]["noise"] == 33.9 and sw["load"]["preset"] == "road_c")
+
+
+def test_tune_search_sil(d: Path):
+    """tune_search in the harness: fast mode against the polled run, and the
+    same case twice. Needs the Stm32-vcu tree; skipped without it."""
+    import silport
+    import sweep
+    import tune_search as ts
+    try:
+        zdir = str(silport.zombie_dir())
+    except silport.SilError as e:
+        print(f"SKIP  tune_search harness checks: {e}")
+        return
+    spec = ts.load_spec((TOOLS / "scripts" / "search_m5d.yaml").read_text())
+    g = {"govKp": 11.0, "govKi": 0.0, "govKd": 0.0, "govFlt": 4.0, "govImax": 100.0}
+    sc = spec["scenarios"]["step_c"]
+    task = (g, "step_c", sc, "nominal", {}, 2200, zdir, None)
+    a, b = ts.run_case(task), ts.run_case(task)
+    same = all(a[k] == b[k] or (a[k] != a[k] and b[k] != b[k]) for k in a if isinstance(a[k], float))
+    check("tune_search: a case repeats exactly in a fresh harness", same,
+          f"ring decay {a['ring_decay']:.3f}, overshoot {a['tail_over_rpm']:.1f} rpm")
+    s = sweep.load_sweep(ts.bench_yaml(spec, "step_c", [("x", g)]))
+    s["sets"] = s["sets"][:1]  # the nominal corner
+    out = {}
+    for fast in (False, True):
+        with silport.SilPort(zdir, log=lambda m: None) as port:
+            port.fast = fast
+            con = sweep.Console(port, log=lambda m: None, clock=port.clock, sleep=port.sleep)
+            for n, v in {**g, "revlim": 2200}.items():
+                con.cmd(f"zset {n} {v}")
+            (d / f"fast{int(fast)}").mkdir(exist_ok=True)
+            out[fast] = sweep.run_sweep(s, con, d / f"fast{int(fast)}", log=lambda m: None)[0]
+    ks = ("ring_period_s", "tail_over_rpm", "load_mean_rpm")
+    check("tune_search: fast mode matches the polled harness (within 2 % or 2 rpm)",
+          all(abs(out[True][k] - out[False][k]) <= max(2.0, 0.02 * abs(out[False][k])) for k in ks),
+          ", ".join(f"{k} {out[False][k]:.2f}/{out[True][k]:.2f}" for k in ks))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--keep", help="keep generated files in this directory")
@@ -515,6 +603,8 @@ def main(argv=None) -> int:
         test_sweep(d)
         test_loopcalc()
         test_sil(d)
+        test_tune_search()
+        test_tune_search_sil(d)
     finally:
         if not a.keep:
             shutil.rmtree(d, ignore_errors=True)

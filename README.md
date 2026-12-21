@@ -64,7 +64,7 @@ zget <name> | zset <name> <value>   (Zombie governor params over SDO)
 | M5a Gains over SDO, scripted sweeps | Bench tested 3 Nov 2026: [docs/bench/M5a_sdo_sweeps.md](docs/bench/M5a_sdo_sweeps.md), results in [docs/bench/results/](docs/bench/results/) |
 | M5b Review improvements (plan section 15) | Built 10 Nov 2026, awaiting bench test: [docs/bench/M5b_review_improvements.md](docs/bench/M5b_review_improvements.md) |
 | M5c Loop calculator and software-in-the-loop (plan section 16) | Built 11 Nov 2026; reproduces the 3 Nov bench runs: [docs/bench/M5c_sil.md](docs/bench/M5c_sil.md) |
-| M5d Gain search | Planned (plan section 16) |
+| M5d Gain search (plan section 16) | Built 21 Dec 2026; harness results and bench check: [docs/bench/M5d_gain_search.md](docs/bench/M5d_gain_search.md) |
 | M5e Regen limit, neutral and road presets (plan section 16) | Built 22 Nov 2026, awaiting bench test: [docs/bench/M5e_regen_road_presets.md](docs/bench/M5e_regen_road_presets.md) |
 | M6 SD profiles and PC tools | Bench tested 3 Nov 2026: [docs/bench/M6_sd_profiles_tools.md](docs/bench/M6_sd_profiles_tools.md) |
 | M7 Tractor capture, runs R1 to R7 | Ben. Neutral (13, 14 Nov) and road runs D1–D3 (22 Nov) captured: [docs/tractor/road_2026-11-22.md](docs/tractor/road_2026-11-22.md). Tractor off the road for now. |
