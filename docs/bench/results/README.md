@@ -33,4 +33,12 @@ Gain search results (`tools/tune_search.py`, harness only, no bench yet) have th
 | `2026-12-21_m5d_search` | `search_m5d.yaml`: 780 candidates, the plan's robustness box | `M5d_gain_search.md`, plan section 16 |
 | `2026-12-21_m5d_search_mild` | `search_m5d_mild.yaml`: P only, a milder light corner | `M5d_gain_search.md` |
 
+Speed-mode test runs (`tools/speed_tests.py`, Phase 2, harness only; `spdmax` 2100, S1 at 25 %, S1 at 20 ms recorded only; S1, S2, S6 and S11 on `road_c`, S1A on `road_a`, S3, S5 and S10 on the PTO plant, `road_c` with J 1.56) keep `results.csv` and `summary.md`; each run's bus logs (`S*.log`, about 6 MB a folder) are kept out of git.
+
+| Folder | Run | Quoted in |
+| --- | --- | --- |
+| `2026-12-21_speed_placeholder` | The plan's placeholder gains | `M10_speed_mode.md` |
+| `2026-12-21_speed_f0_kp7_ki10` | `spdflt` 0, `spdkp` 7, `spdki` 10: the best before the PTO plant, for comparison | `M10_speed_mode.md` |
+| `2026-12-21_speed_f0_kp14_ki18` | `spdflt` 0, `spdkp` 14, `spdki` 18: recommended; fails S1A (gear A) and S10's peak torque | `M10_speed_mode.md` |
+
 The first road sweeps (`sweep_road.yaml`, from 8 Nov) are not here. Their results are not valid (see `CLAUDE.md`), and the sweep has changed since.

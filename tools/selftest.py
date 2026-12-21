@@ -24,6 +24,9 @@ libraries, generates logs with known parameters, and checks:
  11. tune_search.py (M5d): the grid, the corners, judging against the limits,
      the ranking and the bench YAML; with the harness, its fast mode against
      the polled run, and a case repeated in a fresh process
+ 12. speed_tests.py (Phase 2, plan section 14): its metrics on known signals;
+     with a Zombie tree that has speed mode (branch speed-mode), the safety
+     exits (S7) and the mode change (S9), which no gain setting may fail
 
     python selftest.py [--keep DIR]
 """
@@ -583,6 +586,48 @@ def test_tune_search_sil(d: Path):
           ", ".join(f"{k} {out[False][k]:.2f}/{out[True][k]:.2f}" for k in ks))
 
 
+def test_speed_tests(d: Path):
+    """speed_tests.py: metrics on known signals, then S7 and S9 in the harness
+    when the Zombie tree has speed mode; skipped without it."""
+    import silport
+    import speed_tests as st
+    t = np.arange(0, 3, 0.01)
+    # 50 rpm ring at 2 Hz decaying at 5/s: the last peak beyond 5 rpm (every
+    # 0.25 s) is the one at 0.25 s, 14 rpm; it is back inside by 0.33 s.
+    v = np.where(t < 1, 0.0, 100 + 50 * np.exp(-(t - 1) * 5) * np.cos(2 * np.pi * 2 * (t - 1)))
+    s = st.settle_time(t, v, 100, 5, 1.0)
+    check("speed_tests: settling time and crossings of a known decaying ring",
+          0.3 < s < 0.4 and st.crossings(v[t >= 1], 100, 5) == 1,  # +50, then -14; the rest inside
+          f"settle {s:.2f} s, crossings {st.crossings(v[t >= 1], 100, 5)}")
+    lim = st.regen_limit(np.array([50.0, 100.0, 800.0, 1500.0, 3000.0, -800.0]))
+    want = [0, 0, -15, -30, -30, -15]
+    check("speed_tests: the tapered regen limit as speed mode computes it",
+          np.allclose(lim, want), str(lim))
+    sc = st.Script()
+    sc.cmd("pedal 0")
+    sc.run(0.5)
+    sc.mark("a")
+    sc.run(1.234)
+    check("speed_tests: script events at the tick they take effect",
+          sc.events["a"] == 0.5 and sc.ticks == 173 and sc.lines[-1] == "#run 123")
+    try:
+        zdir = silport.zombie_dir()
+    except silport.SilError as e:
+        print(f"SKIP  speed_tests harness checks: {e}")
+        return
+    if not (zdir / silport.SPEEDMODE_SRC).exists():
+        print(f"SKIP  speed_tests harness checks: {zdir} has no speed mode (branch speed-mode)")
+        return
+    h = st.Harness(zdir, d, {}, log=lambda m: None)
+    rows = st.s7(h)
+    check("speed_tests: S7, every safety exit gives zero torque in time and is logged",
+          all(r["pass"] for r in rows),
+          ", ".join(f"{r['case']} {r['zero_ms']:.0f} ms" for r in rows))
+    m = st.s9(h)
+    check("speed_tests: S9, throtmode refused while moving, accepted at standstill without a step",
+          m["pass"], f"asked at {m['rpm_when_asked']:.0f} rpm, step {m['accept_step_pct']:.2f} %")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--keep", help="keep generated files in this directory")
@@ -605,6 +650,7 @@ def main(argv=None) -> int:
         test_sil(d)
         test_tune_search()
         test_tune_search_sil(d)
+        test_speed_tests(d)
     finally:
         if not a.keep:
             shutil.rmtree(d, ignore_errors=True)

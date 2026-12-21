@@ -27,11 +27,16 @@ struct ZParam {
 };
 
 // The only Zombie parameters the simulator reads or writes: the governor,
-// plus GovLog so a sweep can turn the governor frames on. It never sends
-// the SDO save command, so a Zombie power cycle restores its saved setup.
+// plus GovLog so a sweep can turn the governor frames on, and speed mode's
+// (Zombie branch speed-mode, plan section 13; a Zombie without it refuses
+// them). It never sends the SDO save command, so a Zombie power cycle
+// restores its saved setup.
 constexpr ZParam ZPARAMS[] = {
-    {"revlim", 15},   {"govKp", 157}, {"govKi", 158}, {"govImax", 159},
-    {"govKd", 160},   {"govFlt", 162}, {"GovLog", 163},
+    {"revlim", 15},     {"govKp", 157},     {"govKi", 158},     {"govImax", 159},
+    {"govKd", 160},     {"govFlt", 162},    {"GovLog", 163},    {"throtmode", 165},
+    {"spdmax", 166},    {"spdmaxrev", 167}, {"spdrampup", 168}, {"spdrampdn", 169},
+    {"spdkp", 170},     {"spdki", 171},     {"spdff", 172},     {"spdflt", 173},
+    {"spdzero", 174},   {"spdzerofade", 175},
 };
 constexpr int ZPARAM_COUNT = sizeof(ZPARAMS) / sizeof(ZPARAMS[0]);
 

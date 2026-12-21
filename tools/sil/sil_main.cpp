@@ -4,11 +4,20 @@
 //
 // It speaks the simulator's serial console on stdin and stdout, so
 // tools/sweep.py and tools/run_script.py drive it as they drive the board
-// (--port sil, through tools/silport.py). Two additions, for the driver only:
+// (--port sil, through tools/silport.py). Additions, for the driver only:
 //
 //   #run <n>              advance n ticks of 10 ms; bus log lines are printed if on
-//   pedal <pct>           the Zombie's pedal, in percent after its pedal map (default 100)
+//   pedal <pct>           the Zombie's pedal, in percent after its pedal map (default 100);
+//                         in speed mode, after calibration and deadband (zombie_side.h)
+//   pedal ramp <from> <to> <ms>   a straight pedal ramp, starting next tick
+//   pedal fault | pedal ok        the pedal read fails, or recovers
+//   brake on|off          the Zombie's brake input
+//   dir <1|-1|0|2>        the Zombie's direction: forward, reverse, neutral, park
+//   drop1da on|off        withhold 0x1DA from the Zombie (and the bus log)
 //   zparam <name> <value> set any Zombie parameter (zset allows only the governor's)
+//
+// The driver's inputs go on the bus log as 0x4B3 every tick (tools/dbc), the
+// frame the simulator will send once it drives the pedal itself (plan M11).
 //
 // Every input line's output ends with a line "#end". Bus log lines use the
 // candump format of the simulator's canlog, with the same filter, so loglib
@@ -60,7 +69,11 @@ static const uint32_t Z_PHASE_US = 1000;     // Zombie's tick after the 10 ms bo
 static const uint32_t S_PHASE_US = 4200;     // simulator's tick
 
 static std::string g_sd;
-static float g_pedal = 100.0f;
+static zside::Driver g_drv;            // pedal 100 by default
+static float g_ramp_from = 0, g_ramp_to = 0;
+static uint32_t g_ramp_ticks = 0, g_ramp_done = 0;  // 0 ticks: no ramp
+static bool g_drop_1da = false;
+static int g_dir = 1;
 static bool g_canlog = false;
 static bool g_canlog_all = false;
 static uint64_t g_now_us = T0_US;            // time stamp for the next logged frame
@@ -88,8 +101,10 @@ static void log_frame(uint32_t id, const uint8_t *d, uint8_t dlc) {
 class Bus : public simengine::FrameSink {
 public:
     void send(uint32_t id, const uint8_t *data, uint8_t dlc) override {
+        if (id == ID_LEAF_INV_STATUS && g_drop_1da) return;  // the inverter fell silent
         log_frame(id, data, dlc);
         if (id == ID_LEAF_INV_STATUS) zside::receive_1da(data);
+        if (id == ID_LEAF_INV_TEMPS) zside::receive_55a(data);
     }
 };
 
@@ -108,6 +123,19 @@ static SimCmd g_cmd;                   // large (holds a preset), so not on the 
 
 static uint32_t now_ms() { return g_tick * TICK_MS; }
 
+// 0x4B3, the driver's inputs (layout in tools/dbc/leaf_sim.dbc)
+static void log_driver() {
+    uint8_t d[8] = {0};
+    int16_t p = (int16_t)lroundf(g_drv.pedal * 100.0f);
+    d[0] = (uint8_t)p;
+    d[1] = (uint8_t)((uint16_t)p >> 8);
+    d[2] = (g_drv.brake ? 1 : 0) | (g_drv.pedal_fault ? 2 : 0) | (g_drop_1da ? 4 : 0);
+    d[3] = (uint8_t)(int8_t)g_dir;
+    float rd = g_engine->params().rptdelay_ms;
+    d[4] = (uint8_t)(rd < 0 ? 0 : rd > 255 ? 255 : lroundf(rd));
+    log_frame(0x4B3, d, 8);
+}
+
 static void reply_ok() { puts("ok"); }
 static void reply_err(const char *msg) { printf("err %s\n", msg); }
 
@@ -115,17 +143,27 @@ static void run_ticks(uint32_t n) {
     for (uint32_t i = 0; i < n; i++) {
         uint64_t base = T0_US + (uint64_t)g_tick * TICK_MS * 1000;
 
+        if (g_ramp_ticks) {  // pedal ramp
+            g_ramp_done++;
+            float k = g_ramp_done >= g_ramp_ticks ? 1.0f : (float)g_ramp_done / g_ramp_ticks;
+            g_drv.pedal = g_ramp_from + k * (g_ramp_to - g_ramp_from);
+            if (g_ramp_done >= g_ramp_ticks) g_ramp_ticks = 0;
+        }
+
         // Zombie Ms10Task
         g_now_us = base + Z_PHASE_US;
-        zside::Ms10Out z = zside::ms10(g_pedal);
+        log_driver();
+        zside::Ms10Out z = zside::ms10(g_drv);
         if (z.govlog) {
             log_frame(0x4A0, z.f4a0, 8);
             log_frame(0x4A1, z.f4a1, 8);
         }
+        if (z.speed) log_frame(0x4A4, z.f4a4, 8);
         log_frame(ID_LEAF_TORQUE_CMD, z.f1d4, 8);
         if (z.slow) {
             log_frame(0x4A2, z.f4a2, 8);
             log_frame(0x4A3, z.f4a3, 8);
+            if (z.speed) log_frame(0x4A5, z.f4a5, 8);
         }
         g_latch.accept(z.f1d4, 8, now_ms(), g_engine->params().k_t);
 
@@ -253,7 +291,7 @@ static void cmd_stat() {
 
 static const simproto::ZParam *zparam_arg(const char *name) {
     const simproto::ZParam *p = simproto::zparam_find(name);
-    if (!p) reply_err("not allowed (revlim govKp govKi govKd govImax govFlt GovLog)");
+    if (!p) reply_err("not allowed (revlim, gov*, GovLog, throtmode, spd*)");
     return p;
 }
 
@@ -310,12 +348,49 @@ static void handle_line(char *line) {
         return (void)printf("ok %s=%g\n", argv[1], now);
     }
     if (strcmp(c, "pedal") == 0) {
+        const char *usage = "usage: pedal <-100..100> | pedal ramp <from> <to> <ms> | pedal fault | pedal ok";
+        if (argc == 2 && strcmp(argv[1], "fault") == 0) {
+            g_drv.pedal_fault = true;
+            return reply_ok();
+        }
+        if (argc == 2 && strcmp(argv[1], "ok") == 0) {
+            g_drv.pedal_fault = false;
+            return reply_ok();
+        }
+        if (argc == 5 && strcmp(argv[1], "ramp") == 0) {
+            float a = 0, b = 0;
+            if (!simproto::parse_float(argv[2], a) || !simproto::parse_float(argv[3], b) ||
+                !simproto::parse_int(argv[4], n) || a < -100 || a > 100 || b < -100 || b > 100 || n < 0)
+                return reply_err(usage);
+            g_ramp_from = a;
+            g_ramp_to = b;
+            g_ramp_ticks = (uint32_t)n / TICK_MS;
+            g_ramp_done = 0;
+            if (!g_ramp_ticks) g_drv.pedal = b;
+            return reply_ok();
+        }
         if (argc != 2 || !simproto::parse_float(argv[1], f) || f < -100 || f > 100)
-            return reply_err("usage: pedal <-100..100>");
-        g_pedal = f;
+            return reply_err(usage);
+        g_drv.pedal = f;
+        g_ramp_ticks = 0;
         return reply_ok();
     }
-    if (strcmp(c, "help") == 0) return (void)puts("ok sil: the simulator console, plus #run <ticks> and pedal <pct>");
+    if (strcmp(c, "brake") == 0 || strcmp(c, "drop1da") == 0) {
+        bool on = argc == 2 && strcmp(argv[1], "on") == 0;
+        if (argc != 2 || (!on && strcmp(argv[1], "off") != 0))
+            return (void)printf("err usage: %s on|off\n", c);
+        (c[0] == 'b' ? g_drv.brake : g_drop_1da) = on;
+        return reply_ok();
+    }
+    if (strcmp(c, "dir") == 0) {
+        if (argc != 2 || !simproto::parse_int(argv[1], n) || (n != 1 && n != -1 && n != 0 && n != 2))
+            return reply_err("usage: dir <1|-1|0|2>");
+        g_dir = n;
+        zside::set_dir(n);
+        return reply_ok();
+    }
+    if (strcmp(c, "help") == 0)
+        return (void)puts("ok sil: the simulator console, plus #run <ticks>, pedal, brake, dir, drop1da, zparam");
     if (strcmp(c, "stat") == 0) return cmd_stat();
     if (strcmp(c, "params") == 0) return cmd_params();
     if (strcmp(c, "save") == 0) return reply_ok();
@@ -366,7 +441,7 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--sd") == 0 && i + 1 < argc) {
             g_sd = argv[++i];
         } else if (strcmp(argv[i], "--pedal") == 0 && i + 1 < argc) {
-            g_pedal = (float)atof(argv[++i]);
+            g_drv.pedal = (float)atof(argv[++i]);
         } else if (strcmp(argv[i], "--zombie-commit") == 0 && i + 1 < argc) {
             commit = argv[++i];
         } else {
@@ -378,8 +453,8 @@ int main(int argc, char **argv) {
     static simengine::Engine engine(engine_config(), default_sim_params());
     g_engine = &engine;
 
-    printf("#sil zombie=%s pedal=%g sd=%s left_out=pedal_map,UdcLimit,IdcLimit,TemperatureDerate\n",
-           commit, g_pedal, g_sd.empty() ? "-" : g_sd.c_str());
+    printf("#sil zombie=%s pedal=%g sd=%s speedmode=%d left_out=pedal_map,UdcLimit,IdcLimit\n",
+           commit, g_drv.pedal, g_sd.empty() ? "-" : g_sd.c_str(), zside::has_speed_mode() ? 1 : 0);
     puts("#end");
     fflush(stdout);
 

@@ -69,3 +69,4 @@ zget <name> | zset <name> <value>   (Zombie governor params over SDO)
 | M6 SD profiles and PC tools | Bench tested 3 Nov 2026: [docs/bench/M6_sd_profiles_tools.md](docs/bench/M6_sd_profiles_tools.md) |
 | M7 Tractor capture, runs R1 to R7 | Ben. Neutral (13, 14 Nov) and road runs D1–D3 (22 Nov) captured: [docs/tractor/road_2026-11-22.md](docs/tractor/road_2026-11-22.md). Tractor off the road for now. |
 | M8, M9 Validation and tuning | Need M7 logs |
+| M10 Speed mode (Phase 2, plan section 13), harness first | Built 21 Dec 2026 on Stm32-vcu branch `speed-mode` (uncommitted worktree), host tests pass, S1–S10 run in the harness; awaiting a firmware build and bench: [docs/bench/M10_speed_mode.md](docs/bench/M10_speed_mode.md) |

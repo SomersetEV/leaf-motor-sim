@@ -7,16 +7,23 @@
 // mirrors, line for line, the parts of the Zombie that call them in run mode:
 //
 //   Ms10Task               src/stm32_vcu.cpp  (run-mode branch, then the speed read)
-//   utils::ProcessThrottle src/utils.cpp      (minus the pedal read and derates)
+//   utils::ProcessThrottle src/utils.cpp      (minus the pedal read, Udc and Idc limits)
+//   utils::GetUserThrottleCommand src/utils.cpp (speed mode only; see Driver)
 //   SendGovLog             src/stm32_vcu.cpp
 //   LeafINV::SetTorque, LeafINV::DecodeCAN    src/leafinv.cpp
 //   NissLeafMng::Task10Ms  src/NissLeafMng.cpp (the 0x1D4 frame only)
 //   Param::Change          src/stm32_vcu.cpp  (the Throttle:: assignments only)
+//   Ms100Task              src/stm32_vcu.cpp  (the tmphs and tmpm copies only)
 //
-// Left out, and so absent from every harness run: the pedal map (the pedal
-// is given in percent), UdcLimitCommand, IdcLimitCommand and both
-// TemperatureDerate calls. On the bench they do nothing while voltage,
-// current and temperatures sit inside their limits.
+// Left out, and so absent from every harness run: the pedal map in torque
+// mode (the pedal is given in percent), UdcLimitCommand and IdcLimitCommand.
+// On the bench they do nothing while voltage and current sit inside their
+// limits. Both TemperatureDerate calls run (since the speed-mode work, for
+// test S5); at the simulator's default 40 degC they never bind.
+//
+// Speed mode (Zombie branch speed-mode, src/speedmode.cpp) is compiled in
+// when the tree has it: silport.py then defines ZSIDE_SPEEDMODE and links
+// speedmode.cpp. With throtmode 0 the run is the same as without it.
 //
 // One detail matters for the loop: Ms10Task calls the inverter's Task10Ms,
 // which sends 0x1D4, before SetTorque stores this tick's request, so each
@@ -32,6 +39,9 @@
 #include "my_math.h"
 #include "params.h"
 #include "throttle.h"
+#ifdef ZSIDE_SPEEDMODE
+#include "speedmode.h"
+#endif
 
 // Needed to link libopeninv, as in Stm32-vcu test/test_main.cpp.
 const char *errorListString = "";
@@ -75,6 +85,9 @@ static int16_t s_final_torque_request = 0; // LeafINV::final_torque_request
 static uint8_t s_mprun10 = 0;             // NissLeafMng::mprun10
 static uint8_t s_gov_counter = 0;         // SendGovLog statics
 static int s_gov_slow_div = 0;
+static int16_t s_inv_temp = 0;            // LeafINV::inv_temp
+static int16_t s_motor_temp = 0;          // LeafINV::motor_temp
+static int s_ms100_div = 0;
 
 // The tractor's governor setup (Ben, 3 Nov 2026, CLAUDE.md), on top of the
 // Zombie's defaults. regenramp is not logged anywhere: in the M4 bench log
@@ -127,6 +140,36 @@ void receive_1da(const uint8_t d[8]) {
   if (parsed_speed > 0x3fff)
     parsed_speed -= 0x7fff; // 15 bit signed conversion
   s_inv_speed = parsed_speed;
+#ifdef ZSIDE_SPEEDMODE
+  SpeedMode::NotifySpeedFrame(); // speed mode's stale-speed check
+#endif
+}
+
+// LeafINV::fahrenheit_to_celsius
+static int8_t fahrenheit_to_celsius(uint16_t fahrenheit) {
+  int16_t result = ((int16_t)fahrenheit - 32) * 5 / 9;
+  if (result < -128)
+    return -128;
+  if (result > 127)
+    return 127;
+  return result;
+}
+
+void receive_55a(const uint8_t d[8]) {
+  // LeafINV::DecodeCAN, id 0x55A
+  const uint8_t *bytes = d;
+  s_inv_temp = fahrenheit_to_celsius(bytes[2]);   // INVERTER TEMP
+  s_motor_temp = fahrenheit_to_celsius(bytes[1]); // MOTOR TEMP
+}
+
+void set_dir(int dir) { Param::SetInt(Param::dir, dir); }
+
+bool has_speed_mode() {
+#ifdef ZSIDE_SPEEDMODE
+  return true;
+#else
+  return false;
+#endif
 }
 
 // NissLeafMng::nissan_crc
@@ -169,8 +212,43 @@ static void task10ms_1d4(int16_t final_torque_request, uint8_t bytes[8]) {
   nissan_crc(bytes, 0x85);
 }
 
+// utils::GetUserThrottleCommand from the point the pot value is known. In
+// speed mode the pedal (after calibration and deadband) becomes the pot value
+// that gives it, so CalcThrottle maps it as on the car.
+static bool s_sm_pedal_valid = false; // utils.cpp speedModePedalValid
+static float s_sm_pedal_pct = 0;      // utils.cpp speedModePedalPct
+
+static float user_throttle_command(const Driver &drv, bool speedPedal) {
+  s_sm_pedal_valid = false;
+  int direction = Param::GetInt(Param::dir);
+  if (drv.pedal_fault) {
+    Param::SetInt(Param::potnom, 0);
+    return 0.0;
+  }
+  s_sm_pedal_pct = MAX(0.0f, MIN(100.0f, drv.pedal));
+  s_sm_pedal_valid = true;
+  if (direction == 0)
+    return 0.0;
+  if (direction == 2)
+    return 0.0;
+  Throttle::noregenreq = 0;
+  if (!speedPedal) {
+    if (drv.brake) // CalcThrottle's brake path, which ignores the pot value
+      return Throttle::CalcThrottle(0, 0, true);
+    return drv.pedal; // given after the pedal map
+  }
+  int potval = Throttle::potmin[0];
+  if (s_sm_pedal_pct > 0.0f) {
+    float potnom = Throttle::throtdead +
+                   s_sm_pedal_pct * (100.0f - Throttle::throtdead) / 100.0f;
+    potval += (int)lroundf(potnom * 0.01f *
+                           (Throttle::potmax[0] - Throttle::potmin[0]));
+  }
+  return Throttle::CalcThrottle(potval, 0, drv.brake);
+}
+
 // utils::ProcessThrottle with the pedal given in percent
-static float process_throttle(int speed, float pedal_pct) {
+static float process_throttle(int speed, const Driver &drv) {
   float finalSpnt;
 
   if (speed < Param::GetInt(Param::throtramprpm)) {
@@ -179,13 +257,42 @@ static float process_throttle(int speed, float pedal_pct) {
     Throttle::throttleRamp = Param::GetAttrib(Param::throtramp)->max;
   }
 
-  finalSpnt = pedal_pct; // utils::GetUserThrottleCommand()
+#ifdef ZSIDE_SPEEDMODE
+  bool speedPedal =
+      SpeedMode::mode == 1 || Param::GetInt(Param::throtmode) == 1;
+#else
+  bool speedPedal = false;
+#endif
+  finalSpnt = user_throttle_command(drv, speedPedal);
+
+#ifdef ZSIDE_SPEEDMODE
+  // Speed mode replaces the request with its speed loop's; in torque mode
+  // (throtmode = 0) it returns finalSpnt unchanged.
+  SpeedMode::Input speedIn;
+  speedIn.pedalPct = s_sm_pedal_pct;
+  speedIn.pedalValid = s_sm_pedal_valid;
+  speedIn.brake = drv.brake;
+  speedIn.dir = Param::GetInt(Param::dir);
+  speedIn.speed = speed;
+  speedIn.torqueSpnt = finalSpnt;
+  finalSpnt = SpeedMode::Step(speedIn);
+#endif
 
   Throttle::potUser = finalSpnt;
   Param::SetFloat(Param::potuser, finalSpnt);
 
   Throttle::SpeedLimitCommand(finalSpnt, ABS(speed));
-  // UdcLimitCommand, IdcLimitCommand and TemperatureDerate left out
+  // UdcLimitCommand and IdcLimitCommand left out
+
+  if (Throttle::TemperatureDerate(Param::Get(Param::tmphs),
+                                  Param::Get(Param::tmphsmax), finalSpnt)) {
+    // ErrorMessage::Post(ERR_TMPHSMAX);
+  }
+
+  if (Throttle::TemperatureDerate(Param::Get(Param::tmpm),
+                                  Param::Get(Param::tmpmmax), finalSpnt)) {
+    // ErrorMessage::Post(ERR_TMPMMAX);
+  }
 
   finalSpnt = Throttle::RampThrottle(finalSpnt);
 
@@ -194,30 +301,44 @@ static float process_throttle(int speed, float pedal_pct) {
   else if (finalSpnt > 100.0f)
     finalSpnt = 100.0f;
 
+#ifdef ZSIDE_SPEEDMODE
+  SpeedMode::PostChain(finalSpnt); // anti-windup; nothing in torque mode
+#endif
+
   Param::SetFloat(Param::potnom, finalSpnt);
 
   return finalSpnt;
 }
 
-Ms10Out ms10(float pedal_pct) {
+Ms10Out ms10(const Driver &drv) {
   Ms10Out o;
   memset(&o, 0, sizeof(o));
   int16_t previousSpeed = Param::GetInt(Param::speed);
   int requestedDirection = Param::GetInt(Param::dir);
   int rollingDirection = 0;
 
-  float torquePercent = process_throttle(ABS(previousSpeed), pedal_pct);
+  float torquePercent = process_throttle(ABS(previousSpeed), drv);
   o.potnom = torquePercent;
 
   if (Param::GetInt(Param::GovLog)) { // SendGovLog(torquePercent)
     o.govlog = true;
     GovLog::Pack4A0(o.f4a0, torquePercent);
     GovLog::Pack4A1(o.f4a1, s_gov_counter++);
+#ifdef ZSIDE_SPEEDMODE
+    if (SpeedMode::Logging()) {
+      o.speed = true;
+      GovLog::Pack4A4(o.f4a4);
+    }
+#endif
     if (++s_gov_slow_div >= GovLog::SLOW_DIVIDER) {
       s_gov_slow_div = 0;
       o.slow = true;
       GovLog::Pack4A2(o.f4a2);
       GovLog::Pack4A3(o.f4a3);
+#ifdef ZSIDE_SPEEDMODE
+      if (SpeedMode::Logging())
+        GovLog::Pack4A5(o.f4a5);
+#endif
     }
   }
 
@@ -247,6 +368,13 @@ Ms10Out ms10(float pedal_pct) {
   // speed = selectedInverter->GetMotorSpeed()
   int16_t speed = (float)s_inv_speed;
   Param::SetInt(Param::speed, speed);
+
+  // Ms100Task: the temperatures the derates read
+  if (++s_ms100_div >= 10) {
+    s_ms100_div = 0;
+    Param::SetFloat(Param::tmphs, s_inv_temp);
+    Param::SetFloat(Param::tmpm, s_motor_temp);
+  }
   return o;
 }
 

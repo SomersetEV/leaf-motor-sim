@@ -238,7 +238,7 @@ static const char *zread(uint16_t id, float &value) {
 
 static const simproto::ZParam *zparam_arg(const char *name) {
     const simproto::ZParam *p = simproto::zparam_find(name);
-    if (!p) reply_err("not allowed (revlim govKp govKi govKd govImax govFlt GovLog)");
+    if (!p) reply_err("not allowed (revlim, gov*, GovLog, throtmode, spd*)");
     return p;
 }
 

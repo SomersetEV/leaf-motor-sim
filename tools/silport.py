@@ -42,6 +42,12 @@ OUR_SRCS = ["lib/simengine/sim_engine.cpp", "lib/plant/plant.cpp", "lib/loads/lo
             "lib/simproto/telemetry.cpp", "lib/simproto/zombie_sdo.cpp", "tools/sil/sil_main.cpp"]
 ZOMBIE_SRCS = ["src/throttle.cpp", "src/govlog.cpp", "libopeninv/src/params.cpp"]
 ZOMBIE_C_SRCS = ["libopeninv/src/my_string.c"]
+SPEEDMODE_SRC = "src/speedmode.cpp"  # Zombie branch speed-mode (plan section 13)
+
+
+def zombie_srcs(zdir: Path) -> list[str]:
+    """The Zombie C++ sources to link: speed mode's too when the tree has it."""
+    return ZOMBIE_SRCS + ([SPEEDMODE_SRC] if (zdir / SPEEDMODE_SRC).exists() else [])
 
 
 class SilError(Exception):
@@ -82,7 +88,8 @@ def build(zdir: Path, log=print) -> Path:
     exe = BUILD / ("sil.exe" if os.name == "nt" else "sil")
     stamp = BUILD / "zombie_dir.txt"
     ours = [ROOT / s for s in OUR_SRCS] + [SIL / "zombie_side.cpp"]
-    zsrc = [zdir / s for s in ZOMBIE_SRCS + ZOMBIE_C_SRCS]
+    zsrcs = zombie_srcs(zdir)
+    zsrc = [zdir / s for s in zsrcs + ZOMBIE_C_SRCS]
     headers = [p for d in [ROOT / "include", SIL, *[ROOT / "lib" / l for l in OUR_LIBS],
                            zdir / "include", zdir / "libopeninv" / "include", zdir / "test"]
                for p in d.glob("*.h")] + [ROOT / "src" / "sim_defaults.h"]
@@ -104,8 +111,9 @@ def build(zdir: Path, log=print) -> Path:
 
     for s in OUR_SRCS:
         cc(gxx, ROOT / s, ["-std=c++17", "-Wall", *our_inc], BUILD / (Path(s).stem + ".o"))
-    cc(gxx, SIL / "zombie_side.cpp", z_inc, BUILD / "zombie_side.o")
-    for s in ZOMBIE_SRCS:
+    speed = ["-DZSIDE_SPEEDMODE"] if SPEEDMODE_SRC in zsrcs else []
+    cc(gxx, SIL / "zombie_side.cpp", z_inc + speed, BUILD / "zombie_side.o")
+    for s in zsrcs:
         cc(gxx, zdir / s, z_inc, BUILD / ("z_" + Path(s).stem + ".o"))
     for s in ZOMBIE_C_SRCS:
         cc(gcc, zdir / s, ["-std=c99", *z_inc], BUILD / ("z_" + Path(s).stem + ".o"))

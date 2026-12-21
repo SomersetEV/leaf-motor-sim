@@ -1,0 +1,20 @@
+test,case,pass,accept_step_pct,accepted_rpm,cycles,derated_mean_req_pct,derated_min_rpm,exit_logged,faded,final_rpm,final_sp_rpm,flagged,held_zero,hold_err_max_rpm,iae_rpm_s,int_reset_ms,lift_sign_changes,low_mean_rpm,low_req_tick_rms_pct,low_sign_changes,mean_req_pct,mean_rpm,min_regen_margin_pct,osc_p2p_rpm,overshoot_pct,overshoot_rpm,peak_err_rpm,peak_torque_nm,recorded_only,recovery_s,refused,req_p2p_nm,req_tick_rms_nm,req_tick_rms_pct,ripple_rpm,rpm_when_asked,sag_rpm,settle_s,shaft_p2p_rpm,sign_changes,speed_mode_rpm,start_err_rpm,t_min_s,track_err_max_rpm,track_err_mean_rpm,windup_flag_frac,zero_ms
+S1,,no,,,,,,,,,,,,,215,,,,,,,,,,23.5,70.5,,,,,,,,,,,,3.13,,0,,2.46,,,,,
+S1A,S1 on road_a,no,,,,,,,,,,,,,690,,,,,,,,,,22.8,68.3,,,,,,,,,,,,nan,,0,,-35,,,,,
+S2,,no,,,,,,,,2034,2100,,,,601,,,,,,,,,85.3,,,,,,,,,,,,,,,,,,,,306,120,,
+S3,,no,,,0,,,,,,,,,,1336,,,,,,,,,,,,,102,,5.13,,,,,,,386,,,,,,1.73,,,,
+S4,,no,,,,,,,,,,,,150,,,,,,,-6.51,,17.3,,,,424,,,,,,,,,,,,,,,,,,,,
+S5,,no,,,,0,1142,,,,,,,,,,,,,,,,,,2.93,44,,,,nan,,,,,,,,,,,,,,,,0.979,
+S6,,yes,,,,,,,yes,,,,,,,,1,23.5,0.0936,0,,,,,,,,,,,,,,,,,,,,,,,,,,,
+S7,brake,yes,,,,,,yes,,,,,yes,,,10,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,10
+S7,pedal_fault,yes,,,,,,yes,,,,,yes,,,10,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,10
+S7,stale,yes,,,,,,yes,,,,,yes,,,60,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,60
+S7,dir_change,yes,,,,,,yes,,,,,yes,,,10,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,10
+S8,S1 at rptdelay 20,no,,,,,,,,,,,,,217,,,,,,,,,,25,75,,,yes,,,,,,,,,3.06,,0,,2.39,,,,,
+S8,S3 at rptdelay 20,no,,,0,,,,,,,,,,1339,,,,,,,,,,,,,102,no,5.08,,,,,,,392,,,,,,1.76,,,,
+S8,S1 at rptdelay 40,no,,,,,,,,,,,,,219,,,,,,,,,,27,81,,,yes,,,,,,,,,2.98,,0,,2.03,,,,,
+S8,S3 at rptdelay 40,no,,,0,,,,,,,,,,1343,,,,,,,,,,,,,103,yes,5.03,,,,,,,396,,,,,,1.71,,,,
+S9,,yes,0.4,0,,,,,,,,yes,,,,,,,,,,,,,,,,,,,yes,,,,,988,,,,,591,,,,,,
+S10,torque mode + governor,yes,,,,,,,,,,,,,,,,,,,,2093,,,,,,77.2,,,,,,0.239,125,,,,,,,,,,,,
+S10,speed mode,yes,,,,,,,,,,,,,,,,,,,,2061,,,,,,73.1,,,,,,0.0487,107,,,,,,,,,,,,
+S11,road noise on road_c,yes,,,,,,,,,,,,,,,,,,,,,,,,,,,yes,,,6.45,0.181,0.0354,,,,,9.5,,,,,,,,

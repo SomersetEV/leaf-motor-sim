@@ -58,8 +58,8 @@ constexpr uint32_t ZSDO_TIMEOUT_MS = 100;
 // mode keeps what the tools need: the Zombie's torque request, gear and
 // governor frames, the simulator's own frames, and SDO to and from node 3.
 constexpr uint32_t CANLOG_QUEUE_LEN = 256;  // frames; about 0.5 s at filtered rate
-constexpr uint32_t CANLOG_IDS[] = {0x11A, 0x1D4, 0x1DA, 0x4A0, 0x4A1, 0x4A2, 0x4A3,
-                                   0x4B0, 0x4B1, 0x4B2, 0x55A, 0x583, 0x603};
+constexpr uint32_t CANLOG_IDS[] = {0x11A, 0x1D4, 0x1DA, 0x4A0, 0x4A1, 0x4A2, 0x4A3, 0x4A4,
+                                   0x4A5, 0x4B0, 0x4B1, 0x4B2, 0x4B3, 0x55A, 0x583, 0x603};
 
 // --- Console, streaming, files -----------------------------------------------
 constexpr uint32_t SIM_CMD_QUEUE_LEN   = 8;    // console -> tick commands

@@ -13,3 +13,7 @@ tools/sil/build/
 # Gain search (tools/tune_search.py): every harness case, about 5 MB; rerun the
 # spec to get it back. The summary, grid and final tables are kept.
 docs/bench/results/*/cases.csv
+
+# Speed-mode harness runs (tools/speed_tests.py): each run's bus logs, about
+# 6 MB; rerun to get them back. results.csv and summary.md are kept.
+docs/bench/results/*_speed_*/*.log

@@ -21,6 +21,7 @@ python selftest.py          # needs g++ on PATH; checks every tool against synth
 | `sil_check.py` | Result folders from `../docs/bench/results/` | Re-runs each sweep through the harness at the bench's pedal and loop delay, and judges stroke ripple and ring period against the bench. `--loopcalc` checks `loopcalc.py` against the harness |
 | `sil_replay.py` | A no-load bench log with GovLog frames | Replays its pedal and Zombie settings through the harness from rest and compares the rings, as for the M4 pedal tests |
 | `tune_search.py` | A search spec (`scripts/search_m5d.yaml`) | M5d: searches the governor gains over the harness (grid, then Nelder-Mead) against hard limits at robustness corners and a cost on the road scenarios, then checks the top three over the whole box. Writes ranked tables, `summary.md` and a bench sweep YAML per scenario. `--rank` scores the bench runs of those YAMLs. Results in `../docs/bench/results/*_m5d_search*` |
+| `speed_tests.py` | A Stm32-vcu tree on branch `speed-mode` (`--zombie`) | Phase 2: runs the speed-mode tests S1–S10 (plan section 14) in the harness, one fresh harness per test, and scores them against the plan's pass criteria. `--set spdkp=6` etc. for gains, `--light` for the S1/S2 plant. Writes `results.csv`, `summary.md` and each run's bus log. Results in `../docs/bench/results/*_speed_*` |
 | `loopcalc.py` | `govKp`, `govKi`, `govKd`, `govFlt`, J, `tau`, extra delay | Crossover, phase and gain margins, and the ring period and keep per cycle of the linear loop (exact discrete-time model, plan section 16). Comma lists make a table. Not for PI loops at `revlim`, where the governor acts as a relay |
 
 ## Typical flow
@@ -51,7 +52,8 @@ python compare_runs.py r4_tractor.csv r4_bench.csv --plot r4.png --csv r4.csv
 - `sweep.py` against a fake console: replies matched to their commands with canlog lines and late replies mixed in, the integral cleared, gains restored after an error, and repeats summarised;
 - `loopcalc.py` against the M4 bench rings and the 3 Nov `govKp` sweep's stability limit;
 - the harness (when the Stm32-vcu tree is there): the Zombie's golden test through it, a 3 Nov bench run reproduced to within 1 %, its loop delay, and `loopcalc.py` against it;
-- `tune_search.py`: the grid, the corners, judging and ranking against the limits, and the bench YAML; with the harness, its fast mode against the polled run, and a case repeated exactly.
+- `tune_search.py`: the grid, the corners, judging and ranking against the limits, and the bench YAML; with the harness, its fast mode against the polled run, and a case repeated exactly;
+- `speed_tests.py`: settling time, crossings, the regen taper and script timing on known values; with a Zombie tree that has speed mode, S7 (every safety exit) and S9 (mode change), which no gain setting may fail.
 
 ## Telematics logs
 

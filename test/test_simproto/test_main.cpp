@@ -223,7 +223,13 @@ static void test_zparam_whitelist() {
     const ZParam *gl = zparam_find("GovLog");
     TEST_ASSERT_NOT_NULL(gl);
     TEST_ASSERT_EQUAL(163, gl->id);
-    TEST_ASSERT_EQUAL(7, ZPARAM_COUNT);
+    const ZParam *tm = zparam_find("throtmode");
+    TEST_ASSERT_NOT_NULL(tm);
+    TEST_ASSERT_EQUAL(165, tm->id);
+    const ZParam *zf = zparam_find("spdzerofade");
+    TEST_ASSERT_NOT_NULL(zf);
+    TEST_ASSERT_EQUAL(175, zf->id);
+    TEST_ASSERT_EQUAL(18, ZPARAM_COUNT);
     TEST_ASSERT_NULL(zparam_find("throtmax"));  // not writable from the simulator
     TEST_ASSERT_NULL(zparam_find("govkp"));     // names are case-sensitive
 }

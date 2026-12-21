@@ -692,7 +692,7 @@ New category `CAT_SPEEDMODE`. Defaults are placeholders for the first bench run,
 | Name | Unit | Range | Placeholder | Purpose |
 | --- | --- | --- | --- | --- |
 | `throtmode` | — | 0–1 | 0 | 0 = Torque, 1 = Speed |
-| `spdmax` | rpm | 0–10000 | 3000 | Setpoint at 100 % pedal, forward |
+| `spdmax` | rpm | 0–10000 | 3000 | Setpoint at 100 % pedal, forward. Set it to `revlim` − 100 or less (Ben, 21 Dec 2026), so the governor stays a backstop; at `revlim` the two loops share the speed (M10 finding 4) |
 | `spdmaxrev` | rpm | 0–10000 | 1000 | Setpoint at 100 % pedal, reverse |
 | `spdrampup` | rpm/s | 10–10000 | 1500 | Setpoint rise rate |
 | `spdrampdn` | rpm/s | 10–10000 | 2000 | Setpoint fall rate |
@@ -756,16 +756,18 @@ Pass criteria are starting targets for Ben to adjust after the first runs. Each 
 
 | ID | Test | Script | Pass criteria |
 | --- | --- | --- | --- |
-| S1 | Setpoint step, no load | `noload`, pedal 20 % → 30 % | Overshoot ≤ 3 % of the step; within ± 25 rpm of setpoint in 1.5 s after the ramp ends |
-| S2 | Pedal ramp tracking | `noload`, pedal 0 → 80 % over 5 s | Tracking error ≤ 100 rpm during the ramp, no oscillation after |
-| S3 | Load step at steady pedal | `pto_step` at 50 % pedal | Sag ≤ 150 rpm; back within ± 25 rpm in 1 s; no more than 2 cycles of oscillation |
+| S1 | Setpoint step, no load | `noload`, pedal 20 % → 30 % (harness: `road_c`, the lightest gear, road noise off; Ben, 21 Dec 2026: tune for the gears, neutral is rarely used) | Overshoot ≤ 25 % of the step (loosened from 3 % by Ben, 21 Dec 2026: a PI loop following the setpoint ramp overshoots as its integral catches up; see `docs/bench/M10_speed_mode.md`); within ± 25 rpm of setpoint in 1.5 s after the ramp ends |
+| S2 | Pedal ramp tracking | `noload`, pedal 0 → 80 % over 5 s (harness: `road_c`, noise off; 0 → 100 % with `spdmax` = `revlim` − 100; the other tests keep these shaft speeds) | Tracking error ≤ 100 rpm during the ramp, no oscillation after |
+| S3 | Load step at steady pedal | `pto_step` at 50 % pedal (harness: PTO engagement on gear C, J 0.56 → 1.56, the implement's 1.0 kg·m² a placeholder; Ben, 21 Dec 2026) | Sag ≤ 150 rpm; back within ± 25 rpm in 1 s; no more than 2 cycles of oscillation |
 | S4 | Overrun | negative load, 40 % pedal | Holds setpoint within ± 50 rpm on regen; regen never beyond the tapered limit |
-| S5 | Derate windup | sim raises motor temperature in `0x55A` until `tmpmmax` derates for 5 s, then drops it | Overshoot after release ≤ 5 % of setpoint; windup flag set during the derate |
-| S6 | Zero crossing and backlash | lift off from 1500 rpm to 0; then pedal 2 % ↔ 4 % at 1 Hz | Torque changes sign at most once per lift-off; fades to coast below `spdzero`; no chatter at low setpoint |
+| S5 | Derate windup | (harness: on the PTO plant, J 1.56) sim raises motor temperature in `0x55A` until `tmpmmax` derates for 5 s, then drops it | Overshoot after release ≤ 5 % of setpoint; windup flag set during the derate |
+| S6 | Zero crossing and backlash | lift off from 1500 rpm to 0; then pedal 2 % ↔ 4 % at 1 Hz (harness: `road_c`, noise off) | Torque changes sign at most once per lift-off; fades to coast below `spdzero`; no chatter at low setpoint |
 | S7 | Safety exits | brake on; `pedal fault`; sim stops `0x1DA`; direction change | Zero torque or brake regen path within 20 ms; integrator reset in `0x4A4`; exit reason in `0x4A5` |
-| S8 | Latency margin | repeat S1 and S3 at `rptdelay` 20 ms and 40 ms | Stable at 20 ms; behaviour at 40 ms recorded as the margin |
+| S8 | Latency margin | repeat S1 and S3 at `rptdelay` 20 ms and 40 ms | S3 passes at 20 ms; S1 at 20 ms and both at 40 ms recorded as the margin (S1 at 20 ms made a margin by Ben, 21 Dec 2026: no setting passes it and S3) |
 | S9 | Mode change | change `throtmode` at 1000 rpm, then at standstill | Refused and flagged while moving; no torque step when accepted |
-| S10 | Baler pulse comparison | `baler` preset, same pedal, torque mode then speed mode | Speed ripple in speed mode lower than torque mode with the governor, at equal or lower peak torque |
+| S10 | Baler pulse comparison | (harness: baler pulses on the PTO plant, J 1.56) `baler` preset, same pedal, torque mode then speed mode | Speed ripple in speed mode lower than torque mode with the governor, at equal or lower peak torque |
+| S1A | Heavy-gear step (added 21 Dec 2026) | S1 on `road_a` (gear A, J 3.5), road noise off | Same limits as S1 |
+| S11 | Road noise (added 21 Dec 2026) | `road_c` with its fitted road noise, 1500 rpm held | Recorded only: request jitter and shaft ripple |
 
 Extend `compare_runs.py` with overshoot, settling time, sag, recovery time, integrated absolute error and torque sign changes per run, so every test produces the same metrics row.
 
@@ -785,6 +787,8 @@ Extend `compare_runs.py` with overshoot, settling time, sag, recovery time, inte
 | M11 | Simulator additions | Claude, Ben tests | Pedal, brake, backlash, `rptdelay` and overrun all work from the console and show in `0x4B3` |
 | M12 | Test suite S1–S10 scripted | Claude | All ten run unattended from `run_script.py` and produce a metrics table |
 | M13 | Tuned candidates and first tractor trial | Ben, Claude analyses | Two or three settings pass S1–S10; first yard trial at low `spdmax` only after S7 passes |
+
+**Progress (21 Dec 2026), harness first at Ben's request: `docs/bench/M10_speed_mode.md`.** M10 is built on branch `speed-mode` (`a05e984` base; an uncommitted worktree): 29 host tests pass, the golden test is unchanged, and `0x4A4`/`0x4A5` decode through the DBC. The STM32 build and the bench wait for Ben. The VERIFY on reusing the governor code is settled as a separate small PI loop. Choices beyond this section are listed there for Ben, chiefly a direction change holding zero torque until below 50 rpm, and setpoint tracking while the chain cuts the request. M12 is done in the harness (`tools/speed_tests.py`, with harness driver commands standing in for M11's pedal, brake and stale-speed additions); the bench scripts for `run_script.py` wait for M11. In the harness the placeholders pass 9 of 15 rows. S1's 3 % overshoot failed at every useful setting (the integral catching up on the setpoint ramp), so Ben loosened it to 25 %. Then `spdflt` 0, `spdkp` 7, `spdki` 10 (S1 and S2 then on `default`) passed every counted row; S1 at 20 ms delay (32 %), which no setting passes along with S3, is recorded as margin. `spdmax` is `revlim` − 100 (2100) in the tests, Ben's choice, so the speed loop never reaches the governor. Ben then moved S1, S2 and S6 to `road_c` (neutral is rarely used) and S1A was added on `road_a`. The re-sweep keeps `spdflt` 0, `spdkp` 7, `spdki` 10 as the best, 14 of 15. It failed only S1A, gear A. Ben noted that PTO work is heavy too. Only inertia slows the loop, not steady torque, so S3, S5 and S10 moved to a PTO plant: gear C plus a placeholder implement inertia, J 1.56. On it `spdkp` 7 fails S3 and S5. The recommended setting is now `spdflt` 0, `spdkp` 14, `spdki` 18, 12 of 15 rows. It fails S1A (28 %, settles in 2.3 s against 1.5) and S10's peak-torque rule (91 Nm against torque mode's 77). No one setting passes S1 on `noload` (J 0.055) and S3. Backlash (S6) needs M11.
 
 ## 15. Review of 10 Nov 2026: improvements
 
