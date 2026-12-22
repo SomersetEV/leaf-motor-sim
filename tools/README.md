@@ -24,6 +24,7 @@ python selftest.py          # needs g++ on PATH; checks every tool against synth
 | `speed_tests.py` | A Stm32-vcu tree on branch `speed-mode` (`--zombie`) | Phase 2: runs the speed-mode tests S1–S10 (plan section 14) in the harness, one fresh harness per test, and scores them against the plan's pass criteria. `--set spdkp=6` etc. for gains, `--light` for the S1/S2 plant. Writes `results.csv`, `summary.md` and each run's bus log. Results in `../docs/bench/results/*_speed_*` |
 | `speed_inertia.py` | Same tree | Phase 2: sweeps the PTO implement's inertia against the speed-mode gains over S3, S5 and S10 (about 40 s). For one inertia use `speed_tests.py --impl-j` |
 | `speed_backlash.py` | Same tree | M11: sweeps driveline backlash and shaft stiffness against the speed-mode gains (about 30 s) |
+| `m10_check.py` | A bus log from `scripts/m10_*.yaml` or `m5e_tregen.yaml` | PASS or FAIL per check, for the board and the harness alike |
 | `loopcalc.py` | `govKp`, `govKi`, `govKd`, `govFlt`, J, `tau`, extra delay | Crossover, phase and gain margins, and the ring period and keep per cycle of the linear loop (exact discrete-time model, plan section 16). Comma lists make a table. Not for PI loops at `revlim`, where the governor acts as a relay |
 
 ## Typical flow

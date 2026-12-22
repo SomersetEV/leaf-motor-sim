@@ -28,10 +28,9 @@ import loglib
 MODEL = "SIM_Fast_4B0.ModelSpeed"
 
 
-def window(log, a: int, b: int):
+def window(log, t, a: int, b: int):
     ev = log.raw["SIM_Event_4B2"]
     marks = {int(v): float(t) for e, v, t in zip(ev["Event"], ev["EventValue"], ev["t"]) if int(e) == 1}
-    t = log.grid.index.to_numpy()
     return (t >= marks[a] + 0.5) & (t < marks[b])
 
 
@@ -45,11 +44,16 @@ def main(argv=None) -> int:
     ap.add_argument("log")
     a = ap.parse_args(argv)
     log = loglib.load(a.log)
-    rep = log.grid[loglib.SPEED].to_numpy(dtype=float)
-    mod = log.grid[MODEL].to_numpy(dtype=float)
+    # Reported speed as sent, not on loglib's 10 ms grid: interpolating onto
+    # that averages neighbouring samples, which hides up to 30 % of white noise.
+    msg, sig = loglib.SPEED.split(".")
+    t = log.raw[msg]["t"].to_numpy(dtype=float)
+    rep = log.raw[msg][sig].to_numpy(dtype=float)
+    mmsg, msig = MODEL.split(".")
+    mod = np.interp(t, log.raw[mmsg]["t"], log.raw[mmsg][msig])
     ok = True
 
-    w = window(log, 1, 2)
+    w = window(log, t, 1, 2)
     errs = {lag: float(np.nanstd(rep[w][lag:] - mod[w][:len(mod[w]) - lag])) for lag in range(0, 6)}
     lag = min(errs, key=errs.get)
     moved = float(np.nanmax(mod[w]) - np.nanmin(mod[w]))
@@ -59,7 +63,7 @@ def main(argv=None) -> int:
           + ", ".join(f"{k}: {v:.2f}" for k, v in errs.items()))
 
     for (m0, m1), name, fc in (((2, 3), "band", 6.0), ((4, 5), "white", 0.0)):
-        w = window(log, m0, m1)
+        w = window(log, t, m0, m1)
         n = rep[w] - mod[w]
         n = n[np.isfinite(n)]
         spec = np.abs(np.fft.rfft((n - n.mean()) * np.hanning(len(n)))) ** 2

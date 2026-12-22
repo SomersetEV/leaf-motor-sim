@@ -1,0 +1,24 @@
+# M5e bench step 2 (docs/bench/M5e_regen_road_presets.md): the regen limit.
+# Two pedal lifts, without and with Tregen 5. In speed mode, because torque
+# mode may ask for no regen on a lift. Start with the pot at 0, motor stopped.
+steps:
+  - {at: 0.0, cmd: "canlog 0"}
+  - {at: 0.1, cmd: "zset GovLog 1"}
+  - {at: 0.2, cmd: "preset default"}
+  - {at: 0.3, cmd: "set J 2"}
+  - {at: 0.4, cmd: "zset throtmode 1"}
+  - {at: 0.5, cmd: "zset spdmax 2100"}
+  - {at: 0.6, cmd: "zset spdflt 0"}
+  - {at: 0.7, cmd: "zset spdkp 14"}
+  - {at: 0.8, cmd: "zset spdki 18"}
+  - {at: 0.9, cmd: "canlog 1"}
+  - {at: 1.5, cmd: "pedal 60", hand: "Pot to about 60 %, then hold"}
+  - {at: 14.0, cmd: "mark 1"}
+  - {at: 14.2, cmd: "pedal 0", hand: "Pot to 0"}
+  - {at: 40.0, cmd: "set Tregen 5"}
+  - {at: 41.0, cmd: "pedal 60", hand: "Pot to about 60 %, then hold"}
+  - {at: 54.0, cmd: "mark 2"}
+  - {at: 54.2, cmd: "pedal 0", hand: "Pot to 0"}
+  - {at: 100.0, cmd: "canlog 0"}
+  - {at: 100.2, cmd: "zset throtmode 0"}
+  - {at: 100.4, cmd: "preset default"}

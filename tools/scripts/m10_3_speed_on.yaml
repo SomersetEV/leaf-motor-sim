@@ -1,0 +1,28 @@
+# M10 bench step (docs/bench/M10_speed_mode.md). Speed mode follows the pot.
+# Runs on the board (--port COM3; you work the pot when it says so) and in the
+# harness (--port sil --pedal 0). Score the log with tools/m10_check.py.
+steps:
+  - {at: 0, cmd: "canlog 0"}
+  - {at: 0.1, cmd: "load off"}
+  - {at: 0.2, cmd: "preset default"}
+  - {at: 0.3, cmd: "zset revlim 2200"}
+  - {at: 0.4, cmd: "zset GovLog 1"}
+  - {at: 0.5, cmd: "zset throtmode 1"}
+  - {at: 0.6, cmd: "zset spdmax 2100"}
+  - {at: 0.7, cmd: "zset spdflt 0"}
+  - {at: 0.8, cmd: "zset spdkp 14"}
+  - {at: 0.9, cmd: "zset spdki 18"}
+  - {at: 1, cmd: "zset spdease 3"}
+  - {at: 1.1, cmd: "zset spdeaserate 40"}
+  - {at: 1.2, cmd: "canlog 1"}
+  - {at: 3, cmd: "mark 1"}
+  - {at: 3.5, cmd: "pedal 30", hand: "Pot to about 30 %, then hold"}
+  - {at: 15, cmd: "mark 2"}
+  - {at: 15.5, cmd: "pedal 60", hand: "Pot to about 60 %, then hold"}
+  - {at: 27, cmd: "mark 3"}
+  - {at: 27.5, cmd: "pedal 100", hand: "Pot to about 100 %, then hold"}
+  - {at: 39, cmd: "mark 4"}
+  - {at: 39.5, cmd: "pedal 0", hand: "Pot to 0"}
+  - {at: 52, cmd: "mark 5"}
+  - {at: 52.5, cmd: "canlog 0"}
+  - {at: 53, cmd: "zset throtmode 0"}

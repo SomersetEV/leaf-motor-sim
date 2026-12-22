@@ -348,7 +348,7 @@ def run_sweep(s: dict, con: Console, out: Path, log=print) -> list[dict]:
 
     con.cmd("stream 0")
     con.cmd("canlog 0")
-    original = {n: con.zget(n) for n in sorted(set(names) | {"revlim", "GovLog", "govImax"})}
+    original = {n: con.zget(n) for n in sorted(set(names) | {"revlim", "GovLog", "govImax", "govKi"})}
     log(f"Zombie at start: {original}")
     rows = []
     try:
@@ -382,6 +382,9 @@ def run_set(con, load, i, r, gains, sim, original, names, sim_names,
         + f": {gains}" + (f" sim {sim}" if sim else ""))
     clear_load(con, load)
     apply_sim(con, sim)
+    # govKi goes to 0 until this set's gains go in: with the previous set's
+    # govKi still in, the integral grows back as soon as govImax is restored.
+    con.cmd("zset govKi 0")
     con.cmd("zset govImax 0")  # clears the integral the previous set left
     con.pump(INT_CLEAR_S)
     con.cmd(f"zset govImax {gains.get('govImax', original['govImax'])}")
@@ -391,7 +394,7 @@ def run_set(con, load, i, r, gains, sim, original, names, sim_names,
         con.canlog = f
         con.cmd("canlog 1")
         con.cmd(f"mark {i}")
-        for n, v in gains.items():
+        for n, v in {"govKi": original["govKi"], **gains}.items():
             con.cmd(f"zset {n} {v}")
         con.pump(settle_s)  # no-load phase, scored for stability
         apply_load(con, load)

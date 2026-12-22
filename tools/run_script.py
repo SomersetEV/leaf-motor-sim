@@ -18,6 +18,12 @@ Example script:
       - {at: 20.0, cmd: "load step 60 500"}
       - {at: 40.0, cmd: "load off"}
       - {at: 45.0, cmd: "stream 0"}
+
+A step with 'hand' is something only a person can do on the bench, such as
+moving the Zombie's pedal pot. On the board the script prints it and sends
+nothing; in the harness (--port sil) it sends the step's 'cmd' instead.
+
+      - {at: 5.0, cmd: "pedal 30", hand: "Raise the pot to about 30 %"}
 """
 
 from __future__ import annotations
@@ -50,9 +56,10 @@ def load_script(text: str) -> dict:
 
 
 def run(script: dict, port, log=print, stream_out=None, reply_timeout_s=None,
-        clock=time.monotonic, sleep=time.sleep, canlog_out=None) -> int:
+        clock=time.monotonic, sleep=time.sleep, canlog_out=None, by_hand=True) -> int:
     """Runs the steps against port (write(bytes), readline() -> bytes with a
-    short timeout). Returns the number of failed commands."""
+    short timeout). With by_hand, 'hand' steps are printed for the operator, not
+    sent. Returns the number of failed commands."""
     timeout = reply_timeout_s or float(script.get("reply_timeout_s", 2.0))
     failures = 0
     t0 = clock()
@@ -81,6 +88,9 @@ def run(script: dict, port, log=print, stream_out=None, reply_timeout_s=None,
             remaining = at - (clock() - t0)
             if not raw and remaining > 0.05:  # sleep only when the port is idle
                 sleep(min(0.01, remaining))
+        if by_hand and "hand" in st:
+            log(f"{clock() - t0:8.3f}  *** NOW: {st['hand']} ***\a")
+            continue
         cmd = str(st["cmd"]).strip()
         log(f"{clock() - t0:8.3f}  > {cmd}")
         port.write((cmd + "\n").encode())
@@ -165,7 +175,7 @@ def main(argv=None) -> int:
             with SilPort(a.zombie, a.sd, a.pedal) as sil:
                 log(sil.banner)
                 failures = run(script, sil, log, streamf, canlog_out=canlogf,
-                               clock=sil.clock, sleep=sil.sleep)
+                               clock=sil.clock, sleep=sil.sleep, by_hand=False)
                 log(f"done, {failures} command(s) failed")
         except (SilError, ScriptError) as e:
             log(f"stopped: {e}")

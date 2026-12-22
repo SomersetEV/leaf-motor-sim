@@ -1,12 +1,14 @@
 # M11: simulator additions for speed mode
 
-Phase 2 (plan section 14). The parts: backlash, scripted pedal, brake, `0x4B3` on the real bus, `rptdelay` and overrun. `rptdelay` and overrun (`load grad` with a negative value) already exist.
+> **Run virtually on 22 Dec 2026. For the real board, follow [BENCH_SESSION.md](BENCH_SESSION.md) instead of the steps here.**
+
+Phase 2 (plan section 14). The parts: backlash, `0x4B3` on the real bus, `rptdelay` and overrun. `rptdelay` and overrun (`load grad` with a negative value) already exist.
 
 | Part | State (22 Dec 2026) |
 | --- | --- |
 | Backlash and shaft | Built in `lib/plant`, so in the firmware and the harness. Native tests pass, the firmware builds, not on the bench yet |
 | `0x4B3` | Harness only, now with the backlash state. The firmware does not send it yet |
-| Scripted pedal, pedal fault, brake output | Not started: needs the T-CAN485's free pins checked and probably an MCP4725 DAC |
+| Scripted pedal, pedal fault, brake output | **Dropped (Ben, 22 Dec 2026): the sim will not drive the pedal.** Ben works the bench pot by hand. Exact pedal steps, pedal fault and brake timing stay harness tests |
 
 ## The driveline model
 

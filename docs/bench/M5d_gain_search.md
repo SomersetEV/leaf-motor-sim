@@ -1,5 +1,7 @@
 # M5d: gain search over the harness, and its bench check
 
+> **Run virtually on 22 Dec 2026. For the real board, follow [BENCH_SESSION.md](BENCH_SESSION.md) instead of the steps here.**
+
 **Goal (plan section 16, M5d):** search the governor's gains in the software-in-the-loop harness for one setting that serves the tractor in every gear, and produce a ranked table. Then confirm the top three on the bench **in the same order**, which is the acceptance test.
 
 Built 21 Dec 2026 with the tractor off the road, so it is judged on the measured road plants from 22 Nov (gears A, B and C), not on PTO work. The results are in `docs/bench/results/2026-12-21_m5d_search/` (the plan's robustness box) and `2026-12-21_m5d_search_mild/` (a milder box, for comparison).

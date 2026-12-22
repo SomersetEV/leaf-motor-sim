@@ -1,0 +1,34 @@
+#sil zombie=e64bc38 pedal=0 sd=- speedmode=1 left_out=pedal_map,UdcLimit,IdcLimit
+   0.000  > canlog 0
+   0.000  < ok
+   0.101  > zset GovLog 1
+   0.101  < ok GovLog=1 was=0
+   0.201  > zset govKp 11
+   0.201  < ok govKp=11 was=11
+   0.301  > zset govKi 0
+   0.301  < ok govKi=0 was=0
+   0.401  > zset govKd 0
+   0.401  < ok govKd=0 was=0
+   0.501  > zset govFlt 4
+   0.501  < ok govFlt=4 was=4
+   0.601  > preset neutral
+   0.601  < ok
+   0.701  > canlog 1
+   0.701  < ok
+   5.001  > pedal 100
+   5.001  < ok
+  17.500  > pedal 0
+  17.500  < ok
+  40.001  > zset govFlt 2
+  40.001  < ok govFlt=2 was=4
+  41.001  > pedal 100
+  41.001  < ok
+  53.501  > pedal 0
+  53.501  < ok
+  75.000  > canlog 0
+  75.000  < ok
+  75.200  > zset govFlt 4
+  75.200  < ok govFlt=4 was=2
+  75.400  > preset default
+  75.400  < ok
+done, 0 command(s) failed

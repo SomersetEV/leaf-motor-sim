@@ -1,0 +1,50 @@
+#sil zombie=e64bc38 pedal=0 sd=- speedmode=1 left_out=pedal_map,UdcLimit,IdcLimit
+   0.000  > canlog 0
+   0.000  < ok
+   0.101  > load off
+   0.101  < ok
+   0.201  > preset default
+   0.201  < ok
+   0.301  > zset revlim 2200
+   0.301  < ok revlim=2200 was=2200
+   0.401  > zset GovLog 1
+   0.401  < ok GovLog=1 was=0
+   0.501  > zset throtmode 1
+   0.501  < ok throtmode=1 was=0
+   0.601  > zset spdmax 2100
+   0.601  < ok spdmax=2100 was=3000
+   0.701  > zset spdflt 0
+   0.701  < ok spdflt=0 was=4
+   0.801  > zset spdkp 14
+   0.801  < ok spdkp=14 was=2
+   0.901  > zset spdki 18
+   0.901  < ok spdki=18 was=1
+   1.001  > zset spdease 3
+   1.001  < ok spdease=3 was=0
+   1.101  > zset spdeaserate 40
+   1.101  < ok spdeaserate=40 was=40
+   1.201  > canlog 1
+   1.201  < ok
+   3.001  > mark 1
+   3.001  < ok
+   3.501  > pedal 30
+   3.501  < ok
+  15.000  > mark 2
+  15.000  < ok
+  15.500  > pedal 60
+  15.500  < ok
+  27.000  > mark 3
+  27.000  < ok
+  27.500  > pedal 100
+  27.500  < ok
+  39.001  > mark 4
+  39.001  < ok
+  39.501  > pedal 0
+  39.501  < ok
+  52.001  > mark 5
+  52.001  < ok
+  52.501  > canlog 0
+  52.501  < ok
+  53.001  > zset throtmode 0
+  53.001  < ok throtmode=0 was=1
+done, 0 command(s) failed

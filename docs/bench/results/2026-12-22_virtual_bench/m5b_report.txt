@@ -1,0 +1,62 @@
+#sil zombie=e64bc38 pedal=100 sd=- speedmode=1 left_out=pedal_map,UdcLimit,IdcLimit
+   0.000  > preset default
+   0.000  < ok
+   0.201  > set J 2.5
+   0.201  < ok
+   0.501  > canlog 1
+   0.501  < ok
+   1.001  > set rptdelay 20
+   1.001  < ok
+   1.501  > mark 1
+   1.501  < ok
+   4.001  > load step 60
+   4.001  < ok
+   7.001  > load off
+   7.001  < ok
+  10.000  > set rptdelay 0
+  10.000  < ok
+  10.200  > mark 2
+  10.200  < ok
+  10.500  > set noise_fc 6
+  10.500  < ok
+  10.600  > set noise_bw 4
+  10.600  < ok
+  10.700  > set noise 11
+  10.700  < ok
+  41.001  > mark 3
+  41.001  < ok
+  41.501  > set noise_fc 0
+  41.501  < ok
+  42.001  > mark 4
+  42.001  < ok
+  72.000  > mark 5
+  72.000  < ok
+  72.500  > set noise 0
+  72.500  < ok
+  73.000  > canlog 0
+  73.000  < ok
+  73.500  > params
+  73.500  < ok J=2.5 Tc=5 b=0.02 c=0 tau=30 Tmax=280 Pmax=80 kT=0.25 udc=360 noise=0 motor_c=40 inv_c=40 noise_fc=0 noise_bw=4 rptdelay=0 Tregen=1000 backlash=0 Jmot=0.055 kshaft=1200 zshaft=0.3
+  73.500  < J        kg.m2       0.001 .. 50
+  73.500  < Tc       Nm          0 .. 500
+  73.500  < b        Nm.s/rad    0 .. 10
+  73.500  < c        Nm.s2/rad2  0 .. 1
+  73.500  < tau      ms          0 .. 1000
+  73.500  < Tmax     Nm          0 .. 1000
+  73.500  < Pmax     kW          0 .. 500
+  73.500  < kT       Nm/bit      0.01 .. 2
+  73.500  < udc      V           0 .. 510
+  73.500  < noise    rpm         0 .. 500
+  73.500  < motor_c  degC        -40 .. 150
+  73.500  < inv_c    degC        -40 .. 150
+  73.500  < noise_fc Hz          0 .. 45
+  73.500  < noise_bw Hz          0.5 .. 50
+  73.500  < rptdelay ms          0 .. 50
+  73.500  < Tregen   Nm          0 .. 1000
+  73.500  < backlash deg         0 .. 180
+  73.500  < Jmot     kg.m2       0.01 .. 1
+  73.500  < kshaft   Nm/rad      10 .. 2000
+  73.500  < zshaft               0 .. 2
+  74.000  > preset default
+  74.000  < ok
+done, 0 command(s) failed

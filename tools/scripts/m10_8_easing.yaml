@@ -1,0 +1,31 @@
+# M10 bench step (docs/bench/M10_speed_mode.md). Easing the torque through zero, off then on, with a 10 degree gap and road noise in gear C.
+# Runs on the board (--port COM3; you work the pot when it says so) and in the
+# harness (--port sil --pedal 0). Score the log with tools/m10_check.py.
+steps:
+  - {at: 0, cmd: "canlog 0"}
+  - {at: 0.1, cmd: "load off"}
+  - {at: 0.2, cmd: "preset road_c"}
+  - {at: 0.3, cmd: "zset revlim 2200"}
+  - {at: 0.4, cmd: "zset GovLog 1"}
+  - {at: 0.5, cmd: "zset throtmode 1"}
+  - {at: 0.6, cmd: "zset spdmax 2100"}
+  - {at: 0.7, cmd: "zset spdflt 0"}
+  - {at: 0.8, cmd: "zset spdkp 14"}
+  - {at: 0.9, cmd: "zset spdki 18"}
+  - {at: 1, cmd: "zset spdease 3"}
+  - {at: 1.1, cmd: "zset spdeaserate 40"}
+  - {at: 1.2, cmd: "canlog 1"}
+  - {at: 1.3, cmd: "set backlash 10"}
+  - {at: 1.4, cmd: "set kshaft 300"}
+  - {at: 1.5, cmd: "set zshaft 0.4"}
+  - {at: 1.8, cmd: "zset spdease 0"}
+  - {at: 3, cmd: "pedal 70", hand: "Pot to about 70 %, then hold"}
+  - {at: 15, cmd: "mark 1"}
+  - {at: 27, cmd: "mark 2"}
+  - {at: 27.5, cmd: "zset spdease 3"}
+  - {at: 35, cmd: "mark 3"}
+  - {at: 47, cmd: "mark 4"}
+  - {at: 47.5, cmd: "pedal 0", hand: "Pot to 0"}
+  - {at: 58, cmd: "set backlash 0"}
+  - {at: 58.5, cmd: "canlog 0"}
+  - {at: 59, cmd: "zset throtmode 0"}

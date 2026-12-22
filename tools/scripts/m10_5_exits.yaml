@@ -1,0 +1,32 @@
+# M10 bench step (docs/bench/M10_speed_mode.md). Leaving speed mode: brake, neutral, mode change while turning. Skip what is not wired.
+# Runs on the board (--port COM3; you work the pot when it says so) and in the
+# harness (--port sil --pedal 0). Score the log with tools/m10_check.py.
+steps:
+  - {at: 0, cmd: "canlog 0"}
+  - {at: 0.1, cmd: "load off"}
+  - {at: 0.2, cmd: "preset default"}
+  - {at: 0.3, cmd: "zset revlim 2200"}
+  - {at: 0.4, cmd: "zset GovLog 1"}
+  - {at: 0.5, cmd: "zset throtmode 1"}
+  - {at: 0.6, cmd: "zset spdmax 2100"}
+  - {at: 0.7, cmd: "zset spdflt 0"}
+  - {at: 0.8, cmd: "zset spdkp 14"}
+  - {at: 0.9, cmd: "zset spdki 18"}
+  - {at: 1, cmd: "zset spdease 3"}
+  - {at: 1.1, cmd: "zset spdeaserate 40"}
+  - {at: 1.2, cmd: "canlog 1"}
+  - {at: 3, cmd: "pedal 50", hand: "Pot to about 50 %, then hold"}
+  - {at: 12, cmd: "mark 1"}
+  - {at: 12.5, cmd: "brake on", hand: "Brake input ON"}
+  - {at: 15, cmd: "mark 2"}
+  - {at: 15.5, cmd: "brake off", hand: "Brake input OFF"}
+  - {at: 24, cmd: "mark 3"}
+  - {at: 24.5, cmd: "dir 0", hand: "Direction switch to NEUTRAL"}
+  - {at: 27, cmd: "mark 4"}
+  - {at: 27.5, cmd: "dir 1", hand: "Direction switch to FORWARD"}
+  - {at: 36, cmd: "mark 5"}
+  - {at: 36.5, cmd: "zset throtmode 0"}
+  - {at: 42, cmd: "mark 6"}
+  - {at: 42.5, cmd: "pedal 0", hand: "Pot to 0, wait for the motor to stop"}
+  - {at: 60, cmd: "mark 7"}
+  - {at: 60.5, cmd: "canlog 0"}

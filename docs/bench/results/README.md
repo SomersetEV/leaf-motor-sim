@@ -43,6 +43,7 @@ Speed-mode test runs (`tools/speed_tests.py`, Phase 2, harness only; `spdmax` 21
 | `2026-12-22_speed_inertia` | S3, S5 and S10 at implement J 0–3.0 against 28 gain pairs (`tools/speed_inertia.py`) | `M10_speed_mode.md` |
 | `2026-12-22_speed_backlash` | Eight tests at gaps of 0–20° on three shafts against four gain pairs (`tools/speed_backlash.py`) | `M11_simulator_additions.md` |
 | `2026-12-22_speed_backlash_ease` | The same with `spdease` 3, `spdeaserate` 40 | `M11_simulator_additions.md` |
+| `2026-12-22_virtual_bench` | Every outstanding bench procedure run in the harness on `e64bc38`: transcripts, `checks.txt`, sweep tables | `BENCH_SESSION.md` |
 | `2026-12-22_speed_ease3_40` | The full suite, rigid driveline, at `spdkp` 14, `spdki` 18 with that easing: 15 of 15 | `M11_simulator_additions.md` |
 
 The first road sweeps (`sweep_road.yaml`, from 8 Nov) are not here. Their results are not valid (see `CLAUDE.md`), and the sweep has changed since.

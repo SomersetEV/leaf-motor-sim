@@ -1,0 +1,23 @@
+# M10 bench step 1: read back every parameter speed mode depends on.
+# Works on the board (--port COM3) and in the harness (--port sil --pedal 0).
+steps:
+  - {at: 0, cmd: "zget revlim"}
+  - {at: 0.2, cmd: "zget govKp"}
+  - {at: 0.4, cmd: "zget govKi"}
+  - {at: 0.6, cmd: "zget govImax"}
+  - {at: 0.8, cmd: "zget govKd"}
+  - {at: 1, cmd: "zget govFlt"}
+  - {at: 1.2, cmd: "zget GovLog"}
+  - {at: 1.4, cmd: "zget throtmode"}
+  - {at: 1.6, cmd: "zget spdmax"}
+  - {at: 1.8, cmd: "zget spdmaxrev"}
+  - {at: 2, cmd: "zget spdrampup"}
+  - {at: 2.2, cmd: "zget spdrampdn"}
+  - {at: 2.4, cmd: "zget spdkp"}
+  - {at: 2.6, cmd: "zget spdki"}
+  - {at: 2.8, cmd: "zget spdff"}
+  - {at: 3, cmd: "zget spdflt"}
+  - {at: 3.2, cmd: "zget spdzero"}
+  - {at: 3.4, cmd: "zget spdzerofade"}
+  - {at: 3.6, cmd: "zget spdease"}
+  - {at: 3.8, cmd: "zget spdeaserate"}

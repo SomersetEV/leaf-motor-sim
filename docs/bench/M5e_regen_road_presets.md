@@ -1,5 +1,7 @@
 # M5e bench test: regen limit, neutral and road presets
 
+> **Run virtually on 22 Dec 2026. For the real board, follow [BENCH_SESSION.md](BENCH_SESSION.md) instead of the steps here.**
+
 **Goal (plan section 16, M5e, as revised on 22 Nov 2026):** check on the bench the plant's new regen limit `Tregen`, the `neutral` preset (the tractor's shaft in neutral with the inverter's neutral behaviour), and the three road presets `road_a`, `road_b` and `road_c` built from the 22 Nov road runs (`docs/tractor/road_2026-11-22.md`). Each has a harness prediction to compare against.
 
 Same wiring as M5a: the Zombie in Run mode, the pedal clamped at 100 %, and the Due **unpowered**. Claude can run every step over COM3.

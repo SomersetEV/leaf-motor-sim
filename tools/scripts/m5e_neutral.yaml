@@ -1,0 +1,21 @@
+# M5e bench step 3 (docs/bench/M5e_regen_road_presets.md): the neutral preset
+# at the tractor's gains, at govFlt 4 and then 2. Torque mode.
+#   python run_script.py scripts/m5e_neutral.yaml --port COM3 --canlog-out neutral.log
+#   python ../docs/tractor/analyse_tractor.py hunt neutral.log
+steps:
+  - {at: 0.0, cmd: "canlog 0"}
+  - {at: 0.1, cmd: "zset GovLog 1"}
+  - {at: 0.2, cmd: "zset govKp 11"}
+  - {at: 0.3, cmd: "zset govKi 0"}
+  - {at: 0.4, cmd: "zset govKd 0"}
+  - {at: 0.5, cmd: "zset govFlt 4"}
+  - {at: 0.6, cmd: "preset neutral"}
+  - {at: 0.7, cmd: "canlog 1"}
+  - {at: 5.0, cmd: "pedal 100", hand: "Pot to 100 %, then hold"}
+  - {at: 17.5, cmd: "pedal 0", hand: "Pot to 0, wait for the motor to stop"}
+  - {at: 40.0, cmd: "zset govFlt 2"}
+  - {at: 41.0, cmd: "pedal 100", hand: "Pot to 100 %, then hold"}
+  - {at: 53.5, cmd: "pedal 0", hand: "Pot to 0"}
+  - {at: 75.0, cmd: "canlog 0"}
+  - {at: 75.2, cmd: "zset govFlt 4"}
+  - {at: 75.4, cmd: "preset default"}

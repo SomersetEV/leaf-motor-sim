@@ -1,0 +1,49 @@
+== m10_3_speed_on
+PASS  no 0x4A1 frames lost
+PASS  hold 1: target 630, speed 630 rpm, error +0.2, p2p 1.5
+PASS  hold 2: target 1260, speed 1260 rpm, error +0.3, p2p 1.5
+PASS  hold 3: target 2100, speed 2100 rpm, error +0.3, p2p 1.5
+PASS  setpoint ramps within limits: up 1500, down -2000 rpm/s (spdrampup 1500, spdrampdn 2000)
+PASS  speed never above revlim: highest 2174 rpm
+PASS  stops on pedal lift: 0 rpm 10 s after the mark
+PASS
+== m10_5_exits
+PASS  no 0x4A1 frames lost
+PASS  brake: SpdExit 1, request -31.5 to 0.0 Nm while held
+PASS  brake: integral cleared: 0.00 %
+PASS  brake: resumes: speed 1050 rpm
+PASS  brake: no lurch on resuming: peak 1135 rpm
+PASS  neutral: SpdExit 3, request 0.0 to 0.0 Nm while held
+PASS  neutral: integral cleared: 0.00 %
+PASS  neutral: resumes: speed 1050 rpm
+PASS  neutral: no lurch on resuming: peak 1096 rpm
+PASS  mode change waits while turning: SpdModeHeld from 35.4 s
+PASS  still in speed mode meanwhile: speed 1050 rpm
+PASS  changes at standstill: last speed-mode frame at 55 rpm
+PASS
+== m10_7_loads
+PASS  no 0x4A1 frames lost
+PASS  60 Nm load step held: dips 66 rpm, then +0.4
+PASS  load off: rises 94 rpm, peak 1564
+PASS  baler pulses: mean +18 rpm, p2p 288 rpm, request -3 to 193 Nm
+PASS
+== m10_8_easing
+PASS  no 0x4A1 frames lost
+----  easing off (hunts): speed p2p 1219 rpm, request jitter 52.3 Nm, 260 torque reversals in 12 s
+PASS  easing on: speed p2p 183 rpm, request jitter 8.2 Nm, 33 torque reversals in 12 s
+PASS
+== m5e_tregen
+PASS  no 0x4A1 frames lost
+PASS  no limit: motor torque down to -121.1 Nm, 1260 to 500 rpm in 2.1 s
+PASS  Tregen 5: motor torque down to -5.0 Nm, 1260 to 500 rpm in 13.7 s
+PASS  limited lift takes longer
+PASS
+== m5e_neutral
+ approach  release pedal % first peak held min    max   p2p period s  settings
+     5.08    16.81   100.0       2584     1844   2477   633     0.69  Kp 11 Ki 0 flt 4 regenmax -30
+    41.08    52.81   100.0       2328     2026   2305   279     0.39  Kp 11 Ki 0 flt 2 regenmax -30
+== m5b_report
+rptdelay 20: 0x1DA lags the model by 2 ticks (20 ms); the speed moved 117 rpm. Residual by lag: 0: 1.36, 1: 0.69, 2: 0.02, 3: 0.70, 4: 1.37, 5: 2.04
+band noise: sd 10.42 rpm (set 11), spectral peak 5.3 Hz (set 6); shift 4 passes 1.74 (model 1.88); shift 2 passes 5.73 (model 6.19)
+white noise: sd 10.82 rpm (set 11); shift 4 passes 2.02 (model 1.98); shift 2 passes 4.08 (model 4.16)
+PASS

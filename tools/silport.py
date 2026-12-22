@@ -8,7 +8,8 @@ readline() with nothing waiting counts as 1 ms of waiting, as on a real port.
 Replies arrive at once, so a sweep runs as fast as the PC can tick.
 
 build() compiles the harness with g++ from this repo's lib/ and the Zombie
-tree, into tools/sil/build/, and only when a source has changed. The Zombie
+tree, into a folder per tree in tools/sil/build/, and only when a source has
+changed. The Zombie
 tree comes from --zombie or ZOMBIE_DIR (default: ../Stm32-vcu next to this
 repo). Its commit, with '+dirty' for uncommitted changes to its sources, is
 passed to the harness and printed in its first line.
@@ -20,6 +21,7 @@ passed to the harness and printed in its first line.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -84,9 +86,11 @@ def _compiler(name: str) -> str:
 def build(zdir: Path, log=print) -> Path:
     """Compiles the harness if any source is newer than it. Returns its path."""
     gxx, gcc = _compiler("g++"), _compiler("gcc")
-    BUILD.mkdir(parents=True, exist_ok=True)
-    exe = BUILD / ("sil.exe" if os.name == "nt" else "sil")
-    stamp = BUILD / "zombie_dir.txt"
+    # One folder per Zombie tree, so runs against two trees can go side by side
+    bdir = BUILD / hashlib.sha1(str(zdir.resolve()).lower().encode()).hexdigest()[:10]
+    bdir.mkdir(parents=True, exist_ok=True)
+    exe = bdir / ("sil.exe" if os.name == "nt" else "sil")
+    stamp = bdir / "zombie_dir.txt"
     ours = [ROOT / s for s in OUR_SRCS] + [SIL / "zombie_side.cpp"]
     zsrcs = zombie_srcs(zdir)
     zsrc = [zdir / s for s in zsrcs + ZOMBIE_C_SRCS]
@@ -110,13 +114,13 @@ def build(zdir: Path, log=print) -> Path:
         objs.append(out)
 
     for s in OUR_SRCS:
-        cc(gxx, ROOT / s, ["-std=c++17", "-Wall", *our_inc], BUILD / (Path(s).stem + ".o"))
+        cc(gxx, ROOT / s, ["-std=c++17", "-Wall", *our_inc], bdir / (Path(s).stem + ".o"))
     speed = ["-DZSIDE_SPEEDMODE"] if SPEEDMODE_SRC in zsrcs else []
-    cc(gxx, SIL / "zombie_side.cpp", z_inc + speed, BUILD / "zombie_side.o")
+    cc(gxx, SIL / "zombie_side.cpp", z_inc + speed, bdir / "zombie_side.o")
     for s in zsrcs:
-        cc(gxx, zdir / s, z_inc, BUILD / ("z_" + Path(s).stem + ".o"))
+        cc(gxx, zdir / s, z_inc, bdir / ("z_" + Path(s).stem + ".o"))
     for s in ZOMBIE_C_SRCS:
-        cc(gcc, zdir / s, ["-std=c99", *z_inc], BUILD / ("z_" + Path(s).stem + ".o"))
+        cc(gcc, zdir / s, ["-std=c99", *z_inc], bdir / ("z_" + Path(s).stem + ".o"))
     r = subprocess.run([gxx, *map(str, objs), "-o", str(exe)], capture_output=True, text=True)
     if r.returncode != 0:
         raise SilError(f"linking the harness failed:\n{r.stderr[-3000:]}")

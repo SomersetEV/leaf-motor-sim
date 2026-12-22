@@ -1,5 +1,7 @@
 # M10: speed mode, harness first (21 Dec 2026)
 
+> **Run virtually on 22 Dec 2026. For the real board, follow [BENCH_SESSION.md](BENCH_SESSION.md) instead of the steps here.**
+
 Phase 2 (plan sections 13 and 14), started harness-first at Ben's request: speed mode on the Zombie, its host tests, and the ten speed-mode tests S1–S10 in the software-in-the-loop harness. Nothing here has run on the bench yet.
 
 | Part | State |
@@ -172,7 +174,7 @@ Needs the STM32 firmware flashed to the bench Zombie (`stm32_vcu.bin` or `.hex` 
 3. **Speed mode on.** Bench pot at 0, motor stopped: `preset default`, `zset GovLog 1`, `zset throtmode 1`, `canlog 1`. Then `zset spdmax 2100` (`revlim` − 100), `zset spdflt 0`, `zset spdkp 14`, `zset spdki 18`, `zset spdease 3`, `zset spdeaserate 40`. Raise the pot to about 30 %. The motor should settle near 30 % × 2100 = 630 rpm, after the pot's own calibration and the 10 % deadband. These gains are unstable on the `noload` preset (see the harness results): keep to `default`, `road_b` or `road_c`.
 4. **Logs.** `python tools/loglib.py <bus.log>` should list the `SPD_Fast_4A4` and `SPD_Slow_4A5` signals (the M10 acceptance: they decode through the DBC). `SpdSetpoint` should follow the pot at the ramp rate.
 5. **Exits by hand.** Brake input, if wired: `SpdExit` 1 and the request to the brake regen path. Direction switch to neutral: `SpdExit` 3 and zero torque. `zset throtmode 0` while turning: `SpdModeHeld` 1, and the change takes effect only after the pot is back at 0 and the motor has stopped.
-6. Stale speed, pedal fault and direction change while moving need the M11 additions; the harness covers them for now.
+6. Stale speed, pedal fault and direction change while moving are covered by the harness (S7). The sim will not drive the pedal or brake (Ben, 22 Dec), so on the bench try only what you can trigger by hand.
 
 ## Decisions for Ben
 

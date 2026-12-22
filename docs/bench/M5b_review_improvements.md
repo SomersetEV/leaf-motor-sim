@@ -1,5 +1,7 @@
 # M5b bench test: review improvements
 
+> **Run virtually on 22 Dec 2026. For the real board, follow [BENCH_SESSION.md](BENCH_SESSION.md) instead of the steps here.**
+
 **Goal (plan section 15, M5b):** check on the bench the items that changed the firmware or the sweeps: report delay (I7), band-limited speed noise (I6), repeatable runs (I5), and the sweep changes (I4, I8) in a real road sweep. Then I10, the `sd ls` reboot, which Claude does with the board connected. The per-item state is in plan section 15, "Progress".
 
 Same wiring as M5a: the Zombie in Run mode, the pedal clamped (100 % is simplest), and the Due **unpowered**. Claude can run steps 2 to 5 over COM3.
