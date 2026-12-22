@@ -123,6 +123,8 @@ static SimCmd g_cmd;                   // large (holds a preset), so not on the 
 
 static uint32_t now_ms() { return g_tick * TICK_MS; }
 
+static uint8_t g_contact = 0;  // plant::Contact after the last tick
+
 // 0x4B3, the driver's inputs (layout in tools/dbc/leaf_sim.dbc)
 static void log_driver() {
     uint8_t d[8] = {0};
@@ -133,6 +135,7 @@ static void log_driver() {
     d[3] = (uint8_t)(int8_t)g_dir;
     float rd = g_engine->params().rptdelay_ms;
     d[4] = (uint8_t)(rd < 0 ? 0 : rd > 255 ? 255 : lroundf(rd));
+    d[5] = g_contact;
     log_frame(0x4B3, d, 8);
 }
 
@@ -177,7 +180,7 @@ static void run_ticks(uint32_t n) {
         in.now_ms = now_ms();
         in.fresh = g_latch.current(now_ms(), in.cmd);
         in.rejected_1d4 = g_latch.rejected();
-        g_engine->tick(in, g_bus);
+        g_contact = g_engine->tick(in, g_bus).contact;
         g_tick++;
     }
     fflush(stdout);

@@ -27,4 +27,4 @@ S1, S2, S6 and S11 on `road_c`, S1A on `road_a`; S3, S5 and S10 on the PTO plant
 | S10 | speed mode | pass | ripple_rpm 112, mean_rpm 2050, peak_torque_nm 91.3, req_tick_rms_pct 0.413 | speed ripple lower than torque mode with the governor; peak motor torque <= 200 Nm |
 | S11 | road noise on road_c | recorded | shaft_p2p_rpm 155, req_tick_rms_pct 1.44, req_tick_rms_nm 7.38, req_p2p_nm 186 | recorded only: shaft ripple and request jitter from the road noise at 1500 rpm |
 
-Not covered in the harness yet (plan M11): backlash in S6, a two-channel pedal, the pedal on the Zombie's analogue input.
+Simulator overrides: none (rigid driveline, no backlash). Not covered in the harness yet (plan M11): a two-channel pedal, the pedal on the Zombie's analogue input.

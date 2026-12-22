@@ -36,7 +36,7 @@ constexpr ZParam ZPARAMS[] = {
     {"govKd", 160},     {"govFlt", 162},    {"GovLog", 163},    {"throtmode", 165},
     {"spdmax", 166},    {"spdmaxrev", 167}, {"spdrampup", 168}, {"spdrampdn", 169},
     {"spdkp", 170},     {"spdki", 171},     {"spdff", 172},     {"spdflt", 173},
-    {"spdzero", 174},   {"spdzerofade", 175},
+    {"spdzero", 174},   {"spdzerofade", 175}, {"spdease", 176}, {"spdeaserate", 177},
 };
 constexpr int ZPARAM_COUNT = sizeof(ZPARAMS) / sizeof(ZPARAMS[0]);
 

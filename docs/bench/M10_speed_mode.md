@@ -6,7 +6,7 @@ Phase 2 (plan sections 13 and 14), started harness-first at Ben's request: speed
 | --- | --- |
 | Zombie code | Built in a worktree, `C:\Users\benay\Documents\GitHub\Stm32-vcu-speed-mode`, on a new branch `speed-mode` off `Tractor-RPM-limiting-testing` (`a05e984`). Uncommitted. Ben's own `Stm32-vcu` checkout is untouched. |
 | Zombie host tests | 29 pass: the 18 existing ones, including `TestGovernorGolden` unchanged, and 11 new ones in `test/test_speedmode.cpp` |
-| STM32 firmware | **Built 22 Dec 2026** at `7944807` with Arm GCC 16.2.Rel1, no warnings; not flashed. `stm32_vcu.bin` is 95,056 bytes (`a05e984`: 92,220), about 23 kB short of the CAN map pages. RAM left for stack is 5,552 bytes (was 6,128). All 153 parameters fit the 255-slot save page |
+| STM32 firmware | **Built 22 Dec 2026** at `7944807` with Arm GCC 16.2.Rel1, no warnings; not flashed. `stm32_vcu.bin` is 95,056 bytes (`a05e984`: 92,220), about 23 kB short of the CAN map pages. RAM left for stack is 5,552 bytes (was 6,128). All 153 parameters fit the 255-slot save page. **The files at the worktree root were rebuilt the same day with the easing parameters (M11, `e64bc38`): 95,496 bytes, 155 parameters** |
 | Harness | Runs speed mode when the Zombie tree has it; S1–S10 run from `tools/speed_tests.py` in about 8 s |
 | Torque mode | Unchanged: the golden test passes through the harness against both trees, and a torque-mode road run's bus log is byte for byte the same from `a05e984` and from `speed-mode` |
 
@@ -130,6 +130,8 @@ Three runs are kept in `docs/bench/results/`. All are scored with the test setti
 
 **S10's rule (Ben, 22 Dec 2026):** less speed ripple than torque mode, and peak motor torque of 200 Nm or less (`S10_PEAK_NM`; the motor gives 280). It was "no more peak torque than torque mode", which failed at every useful gain, because holding the speed tighter takes more torque.
 
+**Backlash (22 Dec, `docs/bench/M11_simulator_additions.md`).** Everything above is on a rigid driveline. With the driveline the road log suggests, `spdkp` 14, `spdki` 18 passes up to a 7° gap, but it hunts across the gap on softer shafts the log still allows. Easing the torque through zero (`spdease` 3, `spdeaserate` 40; new, off by default) cures it up to at least 10° on every such shaft. Use it with these gains on the bench and the tractor.
+
 **S1A, gear A.** No setting settles it in S1's 1.5 s, hence its own limits; the best is 1.7–2.0 s, at `spdkp` 18–22. A loop's speed of response falls as 1/J, and gear A is J 3.5. This also stands for heavy PTO work. The inertia sweep above shows S3 and S5 still pass at an implement J of 3.0, with S3 close to its limit (0.98 s).
 
 **Road noise (S11).** The higher gains pass more of the road oscillation into the request: 7.4 Nm a tick against 3.3. In the harness the noise is on the reported speed, while on the tractor it is real shaft motion, so this shows the trend, not the tractor's figure.
@@ -167,7 +169,7 @@ Needs the STM32 firmware flashed to the bench Zombie (`stm32_vcu.bin` or `.hex` 
 
 1. **Parameters.** After flashing, the new IDs 165–175 have their defaults (`throtmode` 0). Check that `govFlt`, `revlim` and the governor gains still read as before. Nothing moved, but the ID 162 clash is a reason to look.
 2. **Torque mode unchanged.** Run `tools/scripts/bench_road_c.yaml` from M5d (`docs/bench/M5d_gain_search.md`) and `--rank` it. Its costs should match the harness reference as closely as the bench did before.
-3. **Speed mode on.** Bench pot at 0, motor stopped: `preset default`, `zset GovLog 1`, `zset throtmode 1`, `canlog 1`. Then `zset spdmax 2100` (`revlim` − 100), `zset spdflt 0`, `zset spdkp 14`, `zset spdki 18`. Raise the pot to about 30 %. The motor should settle near 30 % × 2100 = 630 rpm, after the pot's own calibration and the 10 % deadband. These gains are unstable on the `noload` preset (see the harness results): keep to `default`, `road_b` or `road_c`.
+3. **Speed mode on.** Bench pot at 0, motor stopped: `preset default`, `zset GovLog 1`, `zset throtmode 1`, `canlog 1`. Then `zset spdmax 2100` (`revlim` − 100), `zset spdflt 0`, `zset spdkp 14`, `zset spdki 18`, `zset spdease 3`, `zset spdeaserate 40`. Raise the pot to about 30 %. The motor should settle near 30 % × 2100 = 630 rpm, after the pot's own calibration and the 10 % deadband. These gains are unstable on the `noload` preset (see the harness results): keep to `default`, `road_b` or `road_c`.
 4. **Logs.** `python tools/loglib.py <bus.log>` should list the `SPD_Fast_4A4` and `SPD_Slow_4A5` signals (the M10 acceptance: they decode through the DBC). `SpdSetpoint` should follow the pot at the ramp rate.
 5. **Exits by hand.** Brake input, if wired: `SpdExit` 1 and the request to the brake regen path. Direction switch to neutral: `SpdExit` 3 and zero torque. `zset throtmode 0` while turning: `SpdModeHeld` 1, and the change takes effect only after the pot is back at 0 and the motor has stopped.
 6. Stale speed, pedal fault and direction change while moving need the M11 additions; the harness covers them for now.
@@ -182,4 +184,4 @@ Needs the STM32 firmware flashed to the bench Zombie (`stm32_vcu.bin` or `.hex` 
 6. The implement's inertia for the PTO plant (placeholder 1.0 kg·m² at the motor): from P1, or the implement's flywheel figure divided by 11.1.
 7. ~~Whether to clamp the setpoint below `revlim`~~: `spdmax` set to `revlim` − 100 (Ben, 21 Dec; finding 4).
 8. ~~Whether to fix the 50 % temperature derate zone (finding 5)~~: left as it is (Ben, 21 Dec).
-9. When to commit the Zombie worktree, and whether to push `speed-mode`.
+9. ~~When to commit the Zombie worktree, and whether to push `speed-mode`~~: pushed to `SomersetEV/Stm32-vcu` (Ben, 22 Dec).

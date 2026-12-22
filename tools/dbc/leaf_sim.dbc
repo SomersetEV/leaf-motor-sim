@@ -174,7 +174,7 @@ CM_ SG_ 1189 SpdExit "0 running, 1 brake, 2 pedal fault, 3 neutral or park, 4 di
 CM_ BO_ 1203 "Driver inputs, every 10 ms: from the sil harness now, from the simulator once it drives the pedal (M11).";
 CM_ SG_ 1203 Pedal "Pedal as commanded: after the pedal map in torque mode, after calibration and deadband in speed mode.";
 CM_ SG_ 1203 SpeedFrameStopped "The harness is withholding 0x1DA from the Zombie (S7 stale-speed test).";
-CM_ SG_ 1203 Backlash "Reserved for the backlash state (M11); 0 for now.";
+CM_ SG_ 1203 Backlash "Driveline contact at the end of the previous simulator tick.";
 CM_ BO_ 1200 "Simulator model state, every 10 ms. ModelSpeed has no measurement noise.";
 CM_ SG_ 1200 TorqueReq "0x1D4 request as decoded with kT; zero after the 100 ms timeout.";
 CM_ SG_ 1200 TorqueMotor "Motor torque after the envelope and lag.";
@@ -191,6 +191,7 @@ CM_ SG_ 1202 EventValue "Marker number, load torque in Nm (signed 16-bit), prese
 VAL_ 282 Gear 78 "Drive" 46 "Reverse" 1 "Park" ;
 VAL_ 468 HVStatus 7 "HV on" 3 "Precharge" 2 "Off" ;
 VAL_ 1187 Opmode 0 "Off" 1 "Run" 2 "Precharge" 3 "PchFail" 4 "Charge" 5 "Preheat" ;
+VAL_ 1203 Backlash 0 "Rigid" 1 "Drive" 2 "Coast" 3 "Gap" ;
 VAL_ 1189 SpdExit 0 "Running" 1 "Brake" 2 "PedalFault" 3 "NeutralPark" 4 "DirChange" 5 "Stale" 6 "NotRun" ;
 VAL_ 1201 ProfileState 0 "Idle" 1 "Loaded" 2 "Running" 3 "Finished" ;
 VAL_ 1202 Event 1 "Marker" 2 "Load" 3 "ProfileStart" 4 "ProfileStop" 5 "Preset" 6 "ParamChange" 7 "ZParam" ;

@@ -131,6 +131,7 @@ TickOut Engine::tick(const TickIn &in, FrameSink &out) {
         report_.push(plant_.rpm());
     }
     o.rpm = plant_.rpm();
+    o.contact = (uint8_t)plant_.contact();
     // Delay and measurement noise go on the reported speed only, never the model
     sensor::ReportParams rp;
     rp.noise_rpm = params_.noise_rpm;

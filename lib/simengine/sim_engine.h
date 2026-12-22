@@ -59,6 +59,7 @@ struct TickOut {
     float   rpm_reported;  // speed sent in 0x1DA
     float   inertia_kgm2;
     uint8_t flags;         // simproto::FLAG_*
+    uint8_t contact;       // plant::Contact at the end of the tick
 };
 
 class Engine {

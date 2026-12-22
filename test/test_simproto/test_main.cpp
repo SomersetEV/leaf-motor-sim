@@ -229,7 +229,8 @@ static void test_zparam_whitelist() {
     const ZParam *zf = zparam_find("spdzerofade");
     TEST_ASSERT_NOT_NULL(zf);
     TEST_ASSERT_EQUAL(175, zf->id);
-    TEST_ASSERT_EQUAL(18, ZPARAM_COUNT);
+    TEST_ASSERT_EQUAL(177, zparam_find("spdeaserate")->id);
+    TEST_ASSERT_EQUAL(20, ZPARAM_COUNT);
     TEST_ASSERT_NULL(zparam_find("throtmax"));  // not writable from the simulator
     TEST_ASSERT_NULL(zparam_find("govkp"));     // names are case-sensitive
 }

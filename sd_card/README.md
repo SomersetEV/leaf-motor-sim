@@ -10,7 +10,7 @@ The console command `preset <name>` checks the SD card first, then the built-in 
 
 | Key | Meaning |
 | --- | --- |
-| `J`, `Tc`, `b`, `c`, `tau`, `Tmax`, `Pmax`, `kT`, `udc`, `noise`, `motor_c`, `inv_c`, `noise_fc`, `noise_bw`, `rptdelay`, `Tregen` | Model parameters, as for `set` |
+| `J`, `Tc`, `b`, `c`, `tau`, `Tmax`, `Pmax`, `kT`, `udc`, `noise`, `motor_c`, `inv_c`, `noise_fc`, `noise_bw`, `rptdelay`, `Tregen`, `backlash`, `Jmot`, `kshaft`, `zshaft` | Model parameters, as for `set` |
 | `step_nm`, `step_ramp_ms`, `step_dj` | Resistive step (on if `step_nm` > 0) |
 | `pulse_nm`, `pulse_period_ms`, `pulse_duty_pct` | Half-sine pulse (on if `pulse_nm` > 0) |
 | `noise_nm`, `noise_hz` | Filtered draft noise (on if `noise_nm` > 0) |

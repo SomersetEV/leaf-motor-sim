@@ -5,6 +5,12 @@
 namespace plant {
 
 static constexpr float RAD_S_TO_RPM = 60.0f / (2.0f * 3.14159265358979f);
+static constexpr float DEG_TO_RAD_F = 3.14159265358979f / 180.0f;
+// Bounds that keep the shaft's fastest mode within the inner step's reach
+static constexpr float JMOT_MIN      = 0.01f;    // kg·m²
+static constexpr float KSHAFT_MAX    = 2000.0f;  // Nm/rad
+static constexpr float SHAFT_STEP_MAX = 0.2f;    // rad of the mode's phase per inner step
+static constexpr int   INNER_MAX     = 8;
 
 void Plant::set_params(const PlantParams &p) {
     p_ = p;
@@ -13,10 +19,16 @@ void Plant::set_params(const PlantParams &p) {
     if (p_.tmax_nm < 0.0f) p_.tmax_nm = 0.0f;
     if (p_.pmax_kw < 0.0f) p_.pmax_kw = 0.0f;
     if (p_.tregen_nm < 0.0f) p_.tregen_nm = 0.0f;
+    if (p_.jmot_kgm2 < JMOT_MIN) p_.jmot_kgm2 = JMOT_MIN;
+    if (p_.kshaft_nm > KSHAFT_MAX) p_.kshaft_nm = KSHAFT_MAX;
+    if (p_.kshaft_nm < 1.0f) p_.kshaft_nm = 1.0f;
+    p_.shaft_zeta = p_.shaft_zeta < 0.0f ? 0.0f : (p_.shaft_zeta > 2.0f ? 2.0f : p_.shaft_zeta);
 }
 
 void Plant::reset() {
     w_ = t_cmd_ = t_motor_ = t_load_ = 0.0f;
+    w_load_ = twist_ = t_shaft_ = 0.0f;
+    contact_ = Contact::Rigid;
     clipping_ = false;
 }
 
@@ -47,6 +59,11 @@ void Plant::substep(float t_req, const TickLoads &loads, float dt) {
     else
         t_motor_ = t_cmd_;
 
+    if (two_mass()) {
+        two_mass_step(loads, dt);
+        return;
+    }
+
     // Inertia, with friction able to hold the shaft at standstill (section 6)
     float aw      = fabsf(w_);
     float t_drive = t_motor_ - loads.t_active_nm;
@@ -61,6 +78,63 @@ void Plant::substep(float t_req, const TickLoads &loads, float dt) {
         w_ = w_new;
         t_load_ = loads.t_active_nm + dir * t_res;
     }
+    // Rigid: both sides together, at mid-gap if backlash is switched on later
+    w_load_ = w_;
+    twist_ = t_shaft_ = 0.0f;
+    contact_ = Contact::Rigid;
+}
+
+// One inertia for dt: the same standstill rule as the rigid shaft. Returns the
+// signed resistance that acted.
+static float advance(float &w, float t_drive, float t_res, float j, float dt) {
+    float aw = fabsf(w);
+    if (aw < Plant::W_EPS && fabsf(t_drive) <= t_res) {
+        w = 0.0f;
+        return t_drive;
+    }
+    float dir   = (aw >= Plant::W_EPS) ? copysignf(1.0f, w) : copysignf(1.0f, t_drive);
+    float w_new = w + (t_drive - dir * t_res) / j * dt;
+    if (aw >= Plant::W_EPS && w_new * w < 0.0f) w_new = 0.0f;
+    w = w_new;
+    return dir * t_res;
+}
+
+// The motor side carries its own friction (what the tractor shows in neutral);
+// the road load, viscous and quadratic drag and every load act beyond the gap.
+void Plant::two_mass_step(const TickLoads &loads, float dt) {
+    const float jm = p_.jmot_kgm2, jl = p_.j_kgm2 - p_.jmot_kgm2;
+    const float half = 0.5f * p_.backlash_deg * DEG_TO_RAD_F;
+    const float k = p_.kshaft_nm;
+    const float w_mode = sqrtf(k * (1.0f / jm + 1.0f / jl));
+    const float c = 2.0f * p_.shaft_zeta * k / w_mode;  // zeta of the free-free mode
+    const float tc_m = p_.tc_motor_nm < p_.tc_nm ? p_.tc_motor_nm : p_.tc_nm;
+    const float tc_l = p_.tc_nm - tc_m;
+
+    int n = (int)ceilf(w_mode * dt / SHAFT_STEP_MAX);
+    n = n < 1 ? 1 : (n > INNER_MAX ? INNER_MAX : n);
+    const float h = dt / n;
+    float load_sum = 0.0f;
+    for (int i = 0; i < n; i++) {
+        twist_ += (w_ - w_load_) * h;
+        float dw = w_ - w_load_;
+        if (twist_ > half) {
+            t_shaft_ = k * (twist_ - half) + c * dw;
+            if (t_shaft_ < 0.0f) t_shaft_ = 0.0f;  // faces push, never pull
+            contact_ = Contact::Drive;
+        } else if (twist_ < -half) {
+            t_shaft_ = k * (twist_ + half) + c * dw;
+            if (t_shaft_ > 0.0f) t_shaft_ = 0.0f;
+            contact_ = Contact::Coast;
+        } else {
+            t_shaft_ = 0.0f;
+            contact_ = Contact::Gap;
+        }
+        load_sum += advance(w_, t_motor_ - t_shaft_, tc_m, jm, h);
+        float awl = fabsf(w_load_);
+        float res = tc_l + p_.b_nms * awl + p_.c_nms2 * awl * awl + loads.t_res_nm;
+        load_sum += advance(w_load_, t_shaft_ - loads.t_active_nm, res, jl, h);
+    }
+    t_load_ = loads.t_active_nm + load_sum / n;
 }
 
 } // namespace plant

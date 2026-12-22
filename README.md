@@ -50,7 +50,7 @@ mark <n> | fault inv <0|1> | stream <0|1> [divider] | canlog <0|1> [all]
 zget <name> | zset <name> <value>   (Zombie governor params over SDO)
 ```
 
-`params` lists every model parameter with its unit and range. Besides the plant (`J`, `Tc`, `b`, `c`, `tau`, `Tmax`, `Pmax`, `kT`, and `Tregen`, a cap on regen torque that defaults to 1000, none), there are `udc`, the temperatures, and the reported speed's `noise` (rpm), `noise_fc` and `noise_bw` (Hz; `noise_fc` 0 is white noise) and `rptdelay` (ms). The tractor's speed ripple is `set noise 11`, `set noise_fc 6`, `set noise_bw 4`. A `preset` or `mark` restarts the noise, so a script repeats exactly.
+`params` lists every model parameter with its unit and range. Besides the plant (`J`, `Tc`, `b`, `c`, `tau`, `Tmax`, `Pmax`, `kT`, and `Tregen`, a cap on regen torque that defaults to 1000, none), there are the driveline's `backlash` (degrees at the motor shaft; 0, the default, is a rigid driveline), `Jmot`, `kshaft` and `zshaft`, `udc`, the temperatures, and the reported speed's `noise` (rpm), `noise_fc` and `noise_bw` (Hz; `noise_fc` 0 is white noise) and `rptdelay` (ms). The tractor's speed ripple is `set noise 11`, `set noise_fc 6`, `set noise_bw 4`. A `preset` or `mark` restarts the noise, so a script repeats exactly.
 
 ## Status
 

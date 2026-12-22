@@ -24,6 +24,10 @@ const ParamInfo PARAMS[PARAM_COUNT] = {
     {"noise_bw", "Hz",         0.5f,   50.0f},
     {"rptdelay", "ms",         0.0f,   50.0f},   // SpeedReport::DELAY_MAX_MS
     {"Tregen",  "Nm",          0.0f,   1000.0f}, // 1000 (plant::TREGEN_NONE_NM) = no regen limit
+    {"backlash", "deg",        0.0f,   180.0f},  // at the motor shaft; 0 = rigid, one inertia
+    {"Jmot",    "kg.m2",       0.01f,  1.0f},    // motor side of the gap, part of J
+    {"kshaft",  "Nm/rad",      10.0f,  2000.0f}, // driveline stiffness at the motor shaft
+    {"zshaft",  "",            0.0f,   2.0f},    // damping ratio of the driveline in contact
 };
 
 int param_index(const char *name) {
@@ -49,7 +53,11 @@ float &param_ref(SimParams &p, int index) {
     case 12: return p.noise_fc_hz;
     case 13: return p.noise_bw_hz;
     case 14: return p.rptdelay_ms;
-    default: return p.plant.tregen_nm;
+    case 15: return p.plant.tregen_nm;
+    case 16: return p.plant.backlash_deg;
+    case 17: return p.plant.jmot_kgm2;
+    case 18: return p.plant.kshaft_nm;
+    default: return p.plant.shaft_zeta;
     }
 }
 

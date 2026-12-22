@@ -219,6 +219,114 @@ static void test_regen_limit_through_zero_speed() {
     TEST_ASSERT_EQUAL_FLOAT(-30.0f, s.t_cmd_nm());
 }
 
+// ---- Backlash (M11) -------------------------------------------------------
+
+static PlantParams lashed(float gap_deg, float jm, float jl, float k) {
+    PlantParams pp = ideal(jm + jl);
+    pp.jmot_kgm2 = jm;
+    pp.backlash_deg = gap_deg;
+    pp.kshaft_nm = k;
+    pp.shaft_zeta = 0.1f;
+    return pp;
+}
+
+static void test_backlash_off_by_default() {
+    PlantParams pp = ideal(0.56f);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, pp.backlash_deg);
+    Plant p(pp);
+    pp.kshaft_nm = 50.0f;  // no effect without a gap
+    pp.jmot_kgm2 = 0.2f;
+    Plant q(pp);
+    for (int i = 0; i < 500; i++) {
+        p.substep(20.0f, {}, DT);
+        q.substep(20.0f, {}, DT);
+        TEST_ASSERT_TRUE(p.w_rad_s() == q.w_rad_s());
+    }
+    TEST_ASSERT_TRUE(p.contact() == Contact::Rigid);
+    TEST_ASSERT_TRUE(p.w_load_rad_s() == p.w_rad_s());
+}
+
+static void test_backlash_gap_crossing_time() {
+    // From mid-gap the motor side alone turns half the gap: t = sqrt(2 (g/2) Jm / T)
+    Plant p(lashed(60.0f, 0.05f, 0.5f, 300.0f));
+    int n = 0;
+    do {
+        p.substep(2.0f, {}, DT);
+        n++;
+    } while (p.contact() == Contact::Gap && n < 5000);
+    TEST_ASSERT_TRUE(p.contact() == Contact::Drive);
+    float half = 30.0f / 180.0f * 3.14159265f;
+    TEST_ASSERT_FLOAT_WITHIN(0.003f, sqrtf(2.0f * half * 0.05f / 2.0f), n * DT);
+}
+
+static void test_backlash_settles_to_total_inertia() {
+    // Long enough for the shaft to stop ringing: both sides at T / (Jm + Jl),
+    // the shaft carrying the load side's share
+    Plant p(lashed(3.0f, 0.055f, 0.505f, 300.0f));
+    run(p, 28.0f, 3.0f);
+    float w0 = p.w_rad_s();
+    run(p, 28.0f, 1.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.5f, 50.0f, p.w_rad_s() - w0);
+    TEST_ASSERT_FLOAT_WITHIN(0.2f, 28.0f * 0.505f / 0.56f, p.t_shaft_nm());
+    TEST_ASSERT_TRUE(p.contact() == Contact::Drive);
+    // Regen drives through the other face
+    run(p, -28.0f, 0.5f);
+    TEST_ASSERT_TRUE(p.t_shaft_nm() < 0.0f);
+    TEST_ASSERT_TRUE(p.contact() == Contact::Coast);
+}
+
+static void test_backlash_conserves_momentum() {
+    // No friction or loads: only the motor's impulse changes total momentum,
+    // through several impacts
+    Plant p(lashed(20.0f, 0.05f, 0.1f, 500.0f));
+    float impulse = 0.0f;
+    for (int i = 0; i < 1000; i++) {
+        float t = (i / 100) % 2 ? -8.0f : 10.0f;
+        p.substep(t, {}, DT);
+        impulse += t * DT;
+    }
+    TEST_ASSERT_FLOAT_WITHIN(0.002f, impulse, 0.05f * p.w_rad_s() + 0.1f * p.w_load_rad_s());
+}
+
+static void test_backlash_mode_frequency_and_decay() {
+    // In contact under a steady torque, the shaft rings at sqrt(k (1/Jm + 1/Jl))
+    // and decays: count zero crossings of the speed difference
+    Plant p(lashed(0.01f, 0.05f, 0.5f, 300.0f));
+    int crossings = 0;
+    float last = 0.0f, peak_early = 0.0f, peak_late = 0.0f;
+    p.substep(100.0f, {}, DT);
+    for (int i = 0; i < 600; i++) {
+        p.substep(100.0f, {}, DT);
+        float d = p.w_rad_s() - p.w_load_rad_s();
+        if (i < 300 && d * last < 0.0f) crossings++;
+        if (i < 100) peak_early = fmaxf(peak_early, fabsf(d));
+        if (i >= 500) peak_late = fmaxf(peak_late, fabsf(d));
+        last = d;
+    }
+    float hz = sqrtf(300.0f * (20.0f + 2.0f)) / (2.0f * 3.14159265f);  // 12.9 Hz
+    TEST_ASSERT_INT_WITHIN(1, (int)(2.0f * hz * 0.3f), crossings);
+    TEST_ASSERT_TRUE(peak_late < 0.1f * peak_early);
+}
+
+static void test_backlash_friction_holds_and_stays_stable() {
+    PlantParams pp = lashed(10.0f, 0.055f, 0.505f, 300.0f);
+    pp.tc_nm = 22.0f;  // 4.8 on the motor side, 17.2 beyond the gap
+    Plant p(pp);
+    run(p, 4.0f, 1.0f);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, p.w_rad_s());       // motor side held
+    run(p, 15.0f, 2.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, p.w_load_rad_s());  // takes up the gap, load held
+    TEST_ASSERT_TRUE(p.contact() == Contact::Drive);
+    run(p, 40.0f, 1.0f);
+    TEST_ASSERT_TRUE(p.w_load_rad_s() > 10.0f);
+    run(p, 0.0f, 5.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, p.w_rad_s());       // coasts to rest, no creep
+    // The stiffest, lightest corner of the parameter range stays finite
+    Plant s(lashed(1.0f, 0.01f, Plant::J_MIN, 2000.0f));
+    for (int i = 0; i < 2000; i++) s.substep(i / 50 % 2 ? 20.0f : -20.0f, {}, DT);
+    TEST_ASSERT_TRUE(isfinite(s.w_rad_s()) && fabsf(s.w_rad_s() - s.w_load_rad_s()) < 500.0f);
+}
+
 static void test_reset_and_param_guards() {
     PlantParams pp = ideal(0.0f);  // zero inertia is clamped
     pp.tau_ms = -5.0f;
@@ -249,6 +357,12 @@ int main(int, char **) {
     RUN_TEST(test_regen_limit_default_never_binds);
     RUN_TEST(test_regen_limit_clamps_only_opposing_torque);
     RUN_TEST(test_regen_limit_through_zero_speed);
+    RUN_TEST(test_backlash_off_by_default);
+    RUN_TEST(test_backlash_gap_crossing_time);
+    RUN_TEST(test_backlash_settles_to_total_inertia);
+    RUN_TEST(test_backlash_conserves_momentum);
+    RUN_TEST(test_backlash_mode_frequency_and_decay);
+    RUN_TEST(test_backlash_friction_holds_and_stays_stable);
     RUN_TEST(test_reset_and_param_guards);
     return UNITY_END();
 }

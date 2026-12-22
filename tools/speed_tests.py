@@ -14,7 +14,8 @@ Writes, into --out (default docs/bench/results/<date>_speed_harness):
     summary.md    the table, pass or fail, and what each test could not cover
     S*.log        each run's bus log (candump; loglib and the DBC read it)
 
-What the harness cannot do yet (plan M11): backlash (S6 runs without it), a
+Backlash is off unless asked for (--sim backlash=5; docs/bench/M11_*).
+What the harness cannot do yet (plan M11): a
 two-channel pedal (pedal fault is the pedal read failing), and the pedal on
 the bench Zombie's analogue input. The harness's driver commands (pedal ramp,
 brake, dir, drop1da) stand in for the simulator additions until then.
@@ -128,7 +129,8 @@ class Script:
 
 class Harness:
     def __init__(self, zdir: Path, out: Path, gains: dict[str, float], light: str = LIGHT,
-                 log=print, impl_j: float = PTO_IMPL_J):
+                 log=print, impl_j: float = PTO_IMPL_J, sim: dict | None = None):
+        self.sim = sim or {}  # simulator parameters set after every preset, e.g. backlash
         self.impl_j = impl_j  # implement inertia at the motor, S3, S5 and S10
         self.pto_j = PTO_GEAR_J + impl_j
         self.pto_sim = ("set noise 0", f"set J {self.pto_j:g}")
@@ -155,7 +157,7 @@ class Harness:
                f"zparam spdmax {self.params['spdmax']:g}")
         for k, v in self.gains.items():
             sc.cmd(f"zparam {k} {v:g}")
-        sc.cmd(*sim, *zombie)
+        sc.cmd(*sim, *(f"set {k} {v:g}" for k, v in self.sim.items()), *zombie)
         sc.run(0.1)  # a tick at standstill with the pedal at 0 applies throtmode
 
     def run(self, name: str, sc: Script) -> loglib.Log:
@@ -566,6 +568,8 @@ def main(argv=None) -> int:
     ap.add_argument("--impl-j", type=float, default=PTO_IMPL_J, metavar="KGM2",
                     help="implement inertia at the motor for S3, S5 and S10: J at the PTO shaft "
                          f"/ 11.1 (default {PTO_IMPL_J:g}, a placeholder)")
+    ap.add_argument("--sim", action="append", default=[], metavar="NAME=VALUE",
+                    help="simulator parameter for every test, e.g. backlash=10, kshaft=100 (repeatable)")
     ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                     help="speed-mode parameter for every test, e.g. spdkp=3 (repeatable)")
     a = ap.parse_args(argv)
@@ -585,10 +589,11 @@ def main(argv=None) -> int:
             print(f"--set {s}: not a speed-mode parameter ({', '.join(defaults)})", file=sys.stderr)
             return 2
         gains[k] = float(v)
+    sim = {k: float(v) for k, _, v in (s.partition("=") for s in a.sim)}
     out = Path(a.out) if a.out else ROOT / "docs/bench/results" / f"{dt.date.today()}_speed_harness"
     out.mkdir(parents=True, exist_ok=True)
     try:
-        h = Harness(zdir, out, gains, a.light, impl_j=a.impl_j)
+        h = Harness(zdir, out, gains, a.light, impl_j=a.impl_j, sim=sim)
     except silport.SilError as e:
         print(e, file=sys.stderr)
         return 2
@@ -632,7 +637,8 @@ def main(argv=None) -> int:
         met = ", ".join(f"{k} {fmt(v)}" for k, v in r.items()
                         if k not in ("test", "case", "pass", "recorded_only"))
         lines.append(f"| {r['test']} | {r.get('case', '')} | {res} | {met} | {CRITERIA[r['test']]} |")
-    lines += ["", "Not covered in the harness yet (plan M11): backlash in S6, a two-channel pedal, "
+    lines += ["", f"Simulator overrides: {h.sim or 'none (rigid driveline, no backlash)'}. "
+              "Not covered in the harness yet (plan M11): a two-channel pedal, "
               "the pedal on the Zombie's analogue input."]
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print(f"\n{passed}/{counted} pass; results in {out}")
