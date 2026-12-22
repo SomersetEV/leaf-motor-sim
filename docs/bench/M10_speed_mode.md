@@ -4,7 +4,7 @@ Phase 2 (plan sections 13 and 14), started harness-first at Ben's request: speed
 
 | Part | State |
 | --- | --- |
-| Zombie code | Built in a worktree, `C:\Users\benay\Documents\GitHub\Stm32-vcu-speed-mode`, on a new branch `speed-mode` off `Tractor-RPM-limiting-testing` (`a05e984`). Uncommitted. Ben's own `Stm32-vcu` checkout is untouched. |
+| Zombie code | Built in a worktree, `C:\Users\benay\Documents\GitHub\Stm32-vcu-speed-mode`, on a new branch `speed-mode` off `Tractor-RPM-limiting-testing` (`a05e984`). Pushed 22 Dec (`7944807`, `e64bc38`). Ben's own `Stm32-vcu` checkout is untouched. |
 | Zombie host tests | 29 pass: the 18 existing ones, including `TestGovernorGolden` unchanged, and 11 new ones in `test/test_speedmode.cpp` |
 | STM32 firmware | **Built 22 Dec 2026** at `7944807` with Arm GCC 16.2.Rel1, no warnings; not flashed. `stm32_vcu.bin` is 95,056 bytes (`a05e984`: 92,220), about 23 kB short of the CAN map pages. RAM left for stack is 5,552 bytes (was 6,128). All 153 parameters fit the 255-slot save page. **The files at the worktree root were rebuilt the same day with the easing parameters (M11, `e64bc38`): 95,496 bytes, 155 parameters** |
 | Harness | Runs speed mode when the Zombie tree has it; S1–S10 run from `tools/speed_tests.py` in about 8 s |
