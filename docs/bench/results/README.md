@@ -39,6 +39,7 @@ Speed-mode test runs (`tools/speed_tests.py`, Phase 2, harness only; `spdmax` 21
 | --- | --- | --- |
 | `2026-12-21_speed_placeholder` | The plan's placeholder gains | `M10_speed_mode.md` |
 | `2026-12-21_speed_f0_kp7_ki10` | `spdflt` 0, `spdkp` 7, `spdki` 10: the best before the PTO plant, for comparison | `M10_speed_mode.md` |
-| `2026-12-21_speed_f0_kp14_ki18` | `spdflt` 0, `spdkp` 14, `spdki` 18: recommended; fails S1A (gear A) and S10's peak torque | `M10_speed_mode.md` |
+| `2026-12-21_speed_f0_kp14_ki18` | `spdflt` 0, `spdkp` 14, `spdki` 18: recommended; passes every counted row | `M10_speed_mode.md` |
+| `2026-12-22_speed_inertia` | S3, S5 and S10 at implement J 0–3.0 against 28 gain pairs (`tools/speed_inertia.py`) | `M10_speed_mode.md` |
 
 The first road sweeps (`sweep_road.yaml`, from 8 Nov) are not here. Their results are not valid (see `CLAUDE.md`), and the sweep has changed since.

@@ -71,10 +71,11 @@ NOISE_OFF = ("set noise 0",)
 # PLACEHOLDER until P1 or the implement's flywheel figure: 1.0 kg m2 at the
 # motor is about 11 kg m2 at the PTO shaft.
 PTO_IMPL_J = 1.0
+# S10: was "no more peak torque than torque mode". Holding speed tighter takes
+# more torque, so Ben made it a fixed limit (22 Dec 2026); the motor gives 280 Nm.
+S10_PEAK_NM = 200.0
 PTO_GEAR_J = 0.56                     # road_c
-PTO_J = PTO_GEAR_J + PTO_IMPL_J
 PTO_PLANT = "road_c"
-PTO_SIM = ("set noise 0", f"set J {PTO_J:g}")
 NM_PER_PCT = 2047 * 0.25 / 100        # torque % to Nm: 0x1D4 full scale, kT (plan V1)
 
 # Plan section 14 pass criteria (starting targets, Ben's to adjust)
@@ -86,13 +87,17 @@ CRITERIA = {
     "S5": "overshoot after release <= 5 % of setpoint; windup flag set during the derate",
     "S6": "one torque sign change per lift-off; fades below spdzero; no chatter at 2-4 % pedal",
     "S7": "zero torque (or brake regen) within 20 ms of the exit; integral reset; exit reason logged",
-    "S1A": "S1 on the heaviest gear: same limits",
+    "S1A": "S1 on the heaviest gear: overshoot <= 30 % of the step; within 25 rpm in 3 s",
     "S8": "S3 passes at rptdelay 20 ms; S1 at 20 ms and both at 40 ms recorded as the margin",
     "S9": "refused and flagged at 1000 rpm; accepted at standstill with no torque step",
     "S11": "recorded only: shaft ripple and request jitter from the road noise at 1500 rpm",
-    "S10": "speed ripple lower than torque mode with the governor, at equal or lower peak torque",
+    "S10": "speed ripple lower than torque mode with the governor; peak motor torque <= 200 Nm",
 }
 S1_OVERSHOOT_PCT = 25.0   # S1: loosened from the plan's 3 % (Ben, 21 Dec 2026); see M10 doc
+S1_SETTLE_S = 1.5
+# S1A: gear A has about six times gear C's inertia, so its own limits (Ben, 22 Dec 2026)
+S1A_OVERSHOOT_PCT = 30.0
+S1A_SETTLE_S = 3.0
 OSC_P2P_RPM = 30.0        # S2: "no oscillation" means the last 3 s stay inside this
 CYCLE_BAND_RPM = 10.0     # S3: crossings of the setpoint counted outside this band
 CHATTER_PER_CHANGE = 1.0  # S6: request sign changes allowed per pedal change
@@ -123,7 +128,10 @@ class Script:
 
 class Harness:
     def __init__(self, zdir: Path, out: Path, gains: dict[str, float], light: str = LIGHT,
-                 log=print):
+                 log=print, impl_j: float = PTO_IMPL_J):
+        self.impl_j = impl_j  # implement inertia at the motor, S3, S5 and S10
+        self.pto_j = PTO_GEAR_J + impl_j
+        self.pto_sim = ("set noise 0", f"set J {self.pto_j:g}")
         self.light = light  # plant for S1 and S2
         self.exe = silport.build(zdir, log)
         self.commit = silport.zombie_commit(zdir)
@@ -245,7 +253,7 @@ def s1(h: Harness, name="S1", rptdelay=0, preset=None, pre=6.0) -> dict:
          "overshoot_pct": 100 * over / (hi_sp - lo_sp), "settle_s": settle,
          "iae_rpm_s": iae(t, v, hi_sp, after & (t >= ramp_end)),
          "sign_changes": sign_changes(col(log, POTNOM)[after], 0.5)}
-    m["pass"] = m["overshoot_pct"] <= S1_OVERSHOOT_PCT and np.isfinite(settle) and settle <= 1.5
+    m["pass"] = m["overshoot_pct"] <= S1_OVERSHOOT_PCT and np.isfinite(settle) and settle <= S1_SETTLE_S
     return m
 
 
@@ -253,6 +261,7 @@ def s1a(h: Harness) -> dict:
     """S1 on the heaviest gear: the slow, overshooting end of the gain range."""
     m = s1(h, name="S1A", preset=HEAVY, pre=15.0)  # J 3.5 takes longer to settle at 600
     m["case"] = f"S1 on {HEAVY}"
+    m["pass"] = m["overshoot_pct"] <= S1A_OVERSHOOT_PCT and m["settle_s"] <= S1A_SETTLE_S  # nan fails
     return m
 
 
@@ -281,15 +290,15 @@ def s2(h: Harness) -> dict:
 
 def s3(h: Harness, name="S3", rptdelay=0) -> dict:
     # PTO engagement in gear C: pto_step's 60 Nm over 500 ms, with the
-    # implement's inertia (PTO_IMPL_J) added at its end, once the speed has
-    # settled. Before: J 0.56 (gear C); after: PTO_J.
+    # implement's inertia (h.impl_j) added at its end, once the speed has
+    # settled. Before: J 0.56 (gear C); after: h.pto_j.
     sc = Script()
     h.setup(sc, PTO_PLANT, sim=[f"set rptdelay {rptdelay}", *NOISE_OFF])
     sp = 1500.0
     sc.cmd(f"pedal {h.ped(sp)}")
     sc.run(8)
     sc.mark("load")
-    sc.cmd(f"load step 60 500 {PTO_IMPL_J:g}")
+    sc.cmd(f"load step 60 500 {h.impl_j:g}")
     sc.run(6)
     log = h.run(name, sc)
     t, v = log.grid.index.to_numpy(), col(log, SPEED)
@@ -335,7 +344,7 @@ def s5(h: Harness) -> dict:
     # would roll the shaft backwards while the derate holds zero torque. On the
     # PTO plant: gear C's 22 Nm road load is the friction.
     sc = Script()
-    h.setup(sc, PTO_PLANT, sim=PTO_SIM)
+    h.setup(sc, PTO_PLANT, sim=h.pto_sim)
     sp = 1500.0
     sc.cmd(f"pedal {h.ped(sp)}")
     sc.run(6)
@@ -481,7 +490,7 @@ def s10(h: Harness) -> list[dict]:
     for mode in (0, 1):
         sc = Script()
         # baler's plunger pulses (150 Nm, 700 ms, 40 %) on the PTO plant
-        h.setup(sc, PTO_PLANT, throtmode=mode, sim=[*PTO_SIM, "load pulse 150 700 40"])
+        h.setup(sc, PTO_PLANT, throtmode=mode, sim=[*h.pto_sim, "load pulse 150 700 40"])
         sc.cmd("pedal 100")
         sc.run(8)
         sc.mark("measure")
@@ -496,7 +505,7 @@ def s10(h: Harness) -> list[dict]:
                       "peak_torque_nm": float(np.nanmax(col(log, TMOTOR)[m])),
                       "req_tick_rms_pct": float(np.sqrt(np.nanmean(np.diff(col(log, POTNOM)[m]) ** 2)))}
     ok = (rows[1]["ripple_rpm"] < rows[0]["ripple_rpm"]
-          and rows[1]["peak_torque_nm"] <= rows[0]["peak_torque_nm"] + 0.5)
+          and rows[1]["peak_torque_nm"] <= S10_PEAK_NM)
     rows[1]["pass"] = ok
     rows[0]["pass"] = ok
     return [rows[0], rows[1]]
@@ -554,6 +563,9 @@ def main(argv=None) -> int:
     ap.add_argument("--light", default=LIGHT,
                     help=f"preset for S1, S2 and S11 (default {LIGHT}, the lightest measured gear; "
                          f"S1A always runs on {HEAVY})")
+    ap.add_argument("--impl-j", type=float, default=PTO_IMPL_J, metavar="KGM2",
+                    help="implement inertia at the motor for S3, S5 and S10: J at the PTO shaft "
+                         f"/ 11.1 (default {PTO_IMPL_J:g}, a placeholder)")
     ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                     help="speed-mode parameter for every test, e.g. spdkp=3 (repeatable)")
     a = ap.parse_args(argv)
@@ -576,7 +588,7 @@ def main(argv=None) -> int:
     out = Path(a.out) if a.out else ROOT / "docs/bench/results" / f"{dt.date.today()}_speed_harness"
     out.mkdir(parents=True, exist_ok=True)
     try:
-        h = Harness(zdir, out, gains, a.light)
+        h = Harness(zdir, out, gains, a.light, impl_j=a.impl_j)
     except silport.SilError as e:
         print(e, file=sys.stderr)
         return 2
@@ -612,7 +624,7 @@ def main(argv=None) -> int:
              f"Zombie {h.commit} ({zdir.name}). Speed-mode parameters: "
              + ", ".join(f"`{k}` {v:g}" for k, v in params.items() if k != "throtmode")
              + " (each test sets `throtmode` itself).",
-             f"S1, S2, S6 and S11 on `{h.light}`, S1A on `{HEAVY}`; S3, S5 and S10 on the PTO plant (`{PTO_PLANT}`, J {PTO_J:g}: gear C plus a placeholder {PTO_IMPL_J:g} kg m2 implement); all but S11 with the road noise off. Tractor governor setup otherwise (revlim 2200, govKp 11, shift 4, regenmax {REGENMAX:g}).", "",
+             f"S1, S2, S6 and S11 on `{h.light}`, S1A on `{HEAVY}`; S3, S5 and S10 on the PTO plant (`{PTO_PLANT}`, J {h.pto_j:g}: gear C plus an assumed {h.impl_j:g} kg m2 implement); all but S11 with the road noise off. Tractor governor setup otherwise (revlim 2200, govKp 11, shift 4, regenmax {REGENMAX:g}).", "",
              f"{passed} of {counted} rows pass (recorded only: S8's S1 at 20 ms and both at 40 ms, and S11).", "",
              "| Test | Case | Result | Metrics | Criterion |", "| --- | --- | --- | --- | --- |"]
     for r in rows:

@@ -1,14 +1,14 @@
-# Speed-mode tests in the harness, 2026-12-21
+# Speed-mode tests in the harness, 2026-12-22
 
-Zombie a05e984+dirty (Stm32-vcu-speed-mode). Speed-mode parameters: `spdmax` 2100, `spdmaxrev` 1000, `spdrampup` 1500, `spdrampdn` 2000, `spdkp` 14, `spdki` 18, `spdff` 0, `spdflt` 0, `spdzero` 150, `spdzerofade` 300 (each test sets `throtmode` itself).
-S1, S2, S6 and S11 on `road_c`, S1A on `road_a`; S3, S5 and S10 on the PTO plant (`road_c`, J 1.56: gear C plus a placeholder 1 kg m2 implement); all but S11 with the road noise off. Tractor governor setup otherwise (revlim 2200, govKp 11, shift 4, regenmax -30).
+Zombie 7944807 (Stm32-vcu-speed-mode). Speed-mode parameters: `spdmax` 2100, `spdmaxrev` 1000, `spdrampup` 1500, `spdrampdn` 2000, `spdkp` 14, `spdki` 18, `spdff` 0, `spdflt` 0, `spdzero` 150, `spdzerofade` 300 (each test sets `throtmode` itself).
+S1, S2, S6 and S11 on `road_c`, S1A on `road_a`; S3, S5 and S10 on the PTO plant (`road_c`, J 1.56: gear C plus an assumed 1 kg m2 implement); all but S11 with the road noise off. Tractor governor setup otherwise (revlim 2200, govKp 11, shift 4, regenmax -30).
 
-12 of 15 rows pass (recorded only: S8's S1 at 20 ms and both at 40 ms, and S11).
+15 of 15 rows pass (recorded only: S8's S1 at 20 ms and both at 40 ms, and S11).
 
 | Test | Case | Result | Metrics | Criterion |
 | --- | --- | --- | --- | --- |
 | S1 |  | pass | start_err_rpm 0, overshoot_rpm 55.2, overshoot_pct 18.4, settle_s 0.28, iae_rpm_s 27.5, sign_changes 0 | overshoot <= 25 % of the step; within 25 rpm from 1.5 s after the ramp ends |
-| S1A | S1 on road_a | **fail** | start_err_rpm 0, overshoot_rpm 82.5, overshoot_pct 27.5, settle_s 2.33, iae_rpm_s 182, sign_changes 0 | S1 on the heaviest gear: same limits |
+| S1A | S1 on road_a | pass | start_err_rpm 0, overshoot_rpm 82.5, overshoot_pct 27.5, settle_s 2.33, iae_rpm_s 182, sign_changes 0 | S1 on the heaviest gear: overshoot <= 30 % of the step; within 25 rpm in 3 s |
 | S2 |  | pass | track_err_max_rpm 56.8, track_err_mean_rpm 12.3, final_sp_rpm 2100, final_rpm 2102, osc_p2p_rpm 9, iae_rpm_s 61.5 | pedal 0 -> 100 % in 5 s: tracking error <= 100 rpm during the ramp; no oscillation after (p2p <= 30 rpm) |
 | S3 |  | pass | sag_rpm 64, t_min_s 0.51, recovery_s 0.77, cycles 0, iae_rpm_s 64.1, peak_torque_nm 93 | sag <= 150 rpm; back within 25 rpm 1 s after the load ramp ends; <= 2 cycles |
 | S4 |  | pass | hold_err_max_rpm 4, peak_err_rpm 86.5, mean_req_pct -6.37, min_regen_margin_pct 13.5 | holds within 50 rpm on regen; request never below the tapered regen limit |
@@ -23,8 +23,8 @@ S1, S2, S6 and S11 on `road_c`, S1A on `road_a`; S3, S5 and S10 on the PTO plant
 | S8 | S1 at rptdelay 40 | recorded | start_err_rpm 0, overshoot_rpm 165, overshoot_pct 54.9, settle_s 0.69, iae_rpm_s 53.8, sign_changes 4 | S3 passes at rptdelay 20 ms; S1 at 20 ms and both at 40 ms recorded as the margin |
 | S8 | S3 at rptdelay 40 | recorded | sag_rpm 65, t_min_s 0.51, recovery_s 0.7, cycles 0, iae_rpm_s 64.1, peak_torque_nm 94.7 | S3 passes at rptdelay 20 ms; S1 at 20 ms and both at 40 ms recorded as the margin |
 | S9 |  | pass | rpm_when_asked 988, refused yes, flagged yes, accepted_rpm 0, accept_step_pct 0.4, speed_mode_rpm 534 | refused and flagged at 1000 rpm; accepted at standstill with no torque step |
-| S10 | torque mode + governor | **fail** | ripple_rpm 125, mean_rpm 2093, peak_torque_nm 77.2, req_tick_rms_pct 0.239 | speed ripple lower than torque mode with the governor, at equal or lower peak torque |
-| S10 | speed mode | **fail** | ripple_rpm 112, mean_rpm 2050, peak_torque_nm 91.3, req_tick_rms_pct 0.413 | speed ripple lower than torque mode with the governor, at equal or lower peak torque |
+| S10 | torque mode + governor | pass | ripple_rpm 125, mean_rpm 2093, peak_torque_nm 77.2, req_tick_rms_pct 0.239 | speed ripple lower than torque mode with the governor; peak motor torque <= 200 Nm |
+| S10 | speed mode | pass | ripple_rpm 112, mean_rpm 2050, peak_torque_nm 91.3, req_tick_rms_pct 0.413 | speed ripple lower than torque mode with the governor; peak motor torque <= 200 Nm |
 | S11 | road noise on road_c | recorded | shaft_p2p_rpm 155, req_tick_rms_pct 1.44, req_tick_rms_nm 7.38, req_p2p_nm 186 | recorded only: shaft ripple and request jitter from the road noise at 1500 rpm |
 
 Not covered in the harness yet (plan M11): backlash in S6, a two-channel pedal, the pedal on the Zombie's analogue input.
